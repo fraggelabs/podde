@@ -1,0 +1,270 @@
+package com.fraggelabs.podde.core.database
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.fraggelabs.podde.core.database.dao.EpisodeDao
+import com.fraggelabs.podde.core.database.dao.PodcastDao
+import com.fraggelabs.podde.core.database.dao.QueueDao
+import com.fraggelabs.podde.core.database.entity.DownloadStatus
+import com.fraggelabs.podde.core.database.entity.EpisodeEntity
+import com.fraggelabs.podde.core.database.entity.PodcastEntity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class PoddeDatabaseTest {
+
+    private lateinit var db: PoddeDatabase
+    private lateinit var podcastDao: PodcastDao
+    private lateinit var episodeDao: EpisodeDao
+    private lateinit var queueDao: QueueDao
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, PoddeDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        podcastDao = db.podcastDao()
+        episodeDao = db.episodeDao()
+        queueDao = db.queueDao()
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun smartPlaylists_areMutuallyExclusiveAtFiveSecondThreshold() = runTest {
+        val now = 1_766_000_000_000L
+        val fourteenDaysAgo = now - TimeUnit.DAYS.toMillis(14)
+        val podcastId = podcastDao.insert(
+            PodcastEntity(
+                feedUrl = "https://example.com/feed.xml",
+                title = "Tech Talk",
+                subscribedAt = now
+            )
+        )
+
+        val ids = episodeDao.upsertPreservingLocalState(
+            listOf(
+                // Unplayed recent -> New Releases
+                EpisodeEntity(
+                    podcastId = podcastId,
+                    guid = "ep-new-0",
+                    title = "Fresh Release",
+                    audioUrl = "https://cdn.example.com/1.mp3",
+                    publishedAt = now - 1_000L
+                ),
+                // Accidental tap (4.9s) -> stays in New Releases, NOT In Progress
+                EpisodeEntity(
+                    podcastId = podcastId,
+                    guid = "ep-accidental-tap",
+                    title = "Accidental Tap",
+                    audioUrl = "https://cdn.example.com/2.mp3",
+                    publishedAt = now - 2_000L
+                ),
+                // Started (>= 5s) -> moves to In Progress
+                EpisodeEntity(
+                    podcastId = podcastId,
+                    guid = "ep-started",
+                    title = "Half Listened",
+                    audioUrl = "https://cdn.example.com/3.mp3",
+                    publishedAt = now - 3_000L
+                ),
+                // Old episode (> 14d) started -> still in In Progress
+                EpisodeEntity(
+                    podcastId = podcastId,
+                    guid = "ep-old-started",
+                    title = "Back Catalog Started",
+                    audioUrl = "https://cdn.example.com/4.mp3",
+                    publishedAt = now - TimeUnit.DAYS.toMillis(30)
+                ),
+                // Completed -> in NEITHER
+                EpisodeEntity(
+                    podcastId = podcastId,
+                    guid = "ep-done",
+                    title = "Completed Episode",
+                    audioUrl = "https://cdn.example.com/5.mp3",
+                    publishedAt = now - 500L
+                )
+            )
+        )
+
+        episodeDao.updatePlaybackProgress(ids[1], positionMs = 4_999L, lastPlayedAt = now - 500L)
+        episodeDao.updatePlaybackProgress(ids[2], positionMs = 5_000L, lastPlayedAt = now - 100L)
+        episodeDao.updatePlaybackProgress(ids[3], positionMs = 120_000L, lastPlayedAt = now)
+        episodeDao.setCompleted(ids[4], completed = true, completedAt = now)
+
+        val newReleases = episodeDao.observeNewReleases(fourteenDaysAgo).first()
+        val inProgress = episodeDao.observeInProgress().first()
+
+        assertEquals(listOf("ep-new-0", "ep-accidental-tap"), newReleases.map { it.episode.guid })
+        // In Progress sorted by most recently played DESC
+        assertEquals(listOf("ep-old-started", "ep-started"), inProgress.map { it.episode.guid })
+
+        // Verify strict mutual exclusivity
+        val overlap = newReleases.map { it.episode.id }.intersect(inProgress.map { it.episode.id }.toSet())
+        assertTrue(overlap.isEmpty())
+    }
+
+    @Test
+    fun upsertPreservingLocalState_updatesMetadataWithoutLosingProgressDownloadsOrQueue() = runTest {
+        val now = 1_766_000_000_000L
+        val podcastId = podcastDao.insert(
+            PodcastEntity(
+                feedUrl = "https://example.com/rss",
+                title = "Original Show",
+                subscribedAt = now
+            )
+        )
+
+        val insertedIds = episodeDao.upsertPreservingLocalState(
+            listOf(
+                EpisodeEntity(
+                    podcastId = podcastId,
+                    guid = "guid-1",
+                    title = "Old Title",
+                    audioUrl = "https://cdn.example.com/a.mp3",
+                    publishedAt = now
+                )
+            )
+        )
+        val epId = insertedIds.single()
+
+        episodeDao.updatePlaybackProgress(epId, positionMs = 45_000L, lastPlayedAt = now + 500L)
+        episodeDao.updateDownloadState(epId, DownloadStatus.DOWNLOADED, "/files/ep1.mp3", now + 600L)
+        queueDao.addPlayLast(epId, now)
+
+        // Simulate RSS refresh with updated title & newly published episode
+        val newlyInserted = episodeDao.upsertPreservingLocalState(
+            listOf(
+                EpisodeEntity(
+                    podcastId = podcastId,
+                    guid = "guid-1",
+                    title = "Updated Title From Feed",
+                    audioUrl = "https://cdn.example.com/a.mp3",
+                    publishedAt = now,
+                    durationMs = 1_200_000L
+                ),
+                EpisodeEntity(
+                    podcastId = podcastId,
+                    guid = "guid-2",
+                    title = "Brand New Episode",
+                    audioUrl = "https://cdn.example.com/b.mp3",
+                    publishedAt = now + 10_000L
+                )
+            )
+        )
+
+        assertEquals(1, newlyInserted.size)
+
+        val reloaded = episodeDao.getById(epId)!!
+        assertEquals("Updated Title From Feed", reloaded.title)
+        assertEquals(45_000L, reloaded.playbackPositionMs)
+        assertEquals(DownloadStatus.DOWNLOADED, reloaded.downloadStatus)
+        assertEquals("/files/ep1.mp3", reloaded.localFilePath)
+        assertEquals(1_200_000L, reloaded.durationMs)
+        assertFalse(reloaded.isCompleted)
+
+        // Queue entry must not have been cascade-deleted
+        val queue = queueDao.observeQueue().first()
+        assertEquals(listOf(epId), queue.map { it.episode.id })
+    }
+
+    @Test
+    fun queueTransactions_playNextPlayLastReorderAndRemoveWithoutConstraintCrash() = runTest {
+        val now = 1_766_000_000_000L
+        val podcastId = podcastDao.insert(
+            PodcastEntity(
+                feedUrl = "https://example.com/q",
+                title = "Queue Show",
+                subscribedAt = now
+            )
+        )
+        val ids = episodeDao.upsertPreservingLocalState(
+            (1..3).map { n ->
+                EpisodeEntity(
+                    podcastId = podcastId,
+                    guid = "q-$n",
+                    title = "Episode $n",
+                    audioUrl = "https://cdn.example.com/$n.mp3",
+                    publishedAt = now + n
+                )
+            }
+        )
+
+        queueDao.addPlayLast(ids[0])
+        queueDao.addPlayLast(ids[1])
+        queueDao.addPlayNext(ids[2]) // Should move to position 0, shifting others cleanly
+
+        var queue = queueDao.observeQueue().first()
+        assertEquals(listOf(ids[2], ids[0], ids[1]), queue.map { it.episode.id })
+        assertEquals(listOf(0, 1, 2), queue.map { it.queuePosition })
+
+        // Drag-to-reorder: [ids[1], ids[2], ids[0]]
+        queueDao.reorder(listOf(ids[1], ids[2], ids[0]))
+        queue = queueDao.observeQueue().first()
+        assertEquals(listOf(ids[1], ids[2], ids[0]), queue.map { it.episode.id })
+        assertEquals(listOf(0, 1, 2), queue.map { it.queuePosition })
+
+        // Remove middle and compact positions
+        queueDao.removeAndCompact(ids[2])
+        queue = queueDao.observeQueue().first()
+        assertEquals(listOf(ids[1], ids[0]), queue.map { it.episode.id })
+        assertEquals(listOf(0, 1), queue.map { it.queuePosition })
+
+        // Undo removal restores episode at exact prior index
+        queueDao.reorder(listOf(ids[1], ids[2], ids[0]))
+        queue = queueDao.observeQueue().first()
+        assertEquals(listOf(ids[1], ids[2], ids[0]), queue.map { it.episode.id })
+        assertEquals(listOf(0, 1, 2), queue.map { it.queuePosition })
+    }
+
+    @Test
+    fun archiveAndUndo_hidesAndRestoresEpisodesAcrossSmartPlaylists() = runTest {
+        val now = 1_766_000_000_000L
+        val podcastId = podcastDao.insert(
+            PodcastEntity(
+                feedUrl = "https://example.com/archive",
+                title = "Archive Show",
+                subscribedAt = now
+            )
+        )
+        val epId = episodeDao.upsertPreservingLocalState(
+            listOf(
+                EpisodeEntity(
+                    podcastId = podcastId,
+                    guid = "arch-1",
+                    title = "Archive Test",
+                    audioUrl = "https://cdn.example.com/arch.mp3",
+                    publishedAt = now
+                )
+            )
+        ).single()
+
+        assertEquals(listOf(epId), episodeDao.observeNewReleases(0L).first().map { it.episode.id })
+
+        episodeDao.setArchived(epId, true)
+        assertTrue(episodeDao.observeNewReleases(0L).first().isEmpty())
+
+        episodeDao.setArchived(epId, false)
+        assertEquals(listOf(epId), episodeDao.observeNewReleases(0L).first().map { it.episode.id })
+    }
+
+    private fun assertTrue(condition: Boolean) {
+        org.junit.Assert.assertTrue(condition)
+    }
+}

@@ -1,0 +1,506 @@
+package com.fraggelabs.podde.ui.queue
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.fraggelabs.podde.core.common.TimeFormatters
+import com.fraggelabs.podde.core.database.model.QueueEpisodeItem
+import com.fraggelabs.podde.core.designsystem.components.ArtworkImage
+import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
+import com.fraggelabs.podde.data.repository.QueueRepository
+import com.fraggelabs.podde.playback.PlaybackQueueSync
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.Locale
+import javax.inject.Inject
+import kotlin.math.abs
+
+data class QueueRemovalUndo(
+    val episodeId: Long,
+    val title: String,
+    val previousOrderedIds: List<Long>
+)
+
+data class QueueUiState(
+    val items: List<QueueEpisodeItem> = emptyList(),
+    val totalRemainingMs: Long = 0L,
+    val playbackSpeed: Float = 1.0f,
+    val pendingUndo: QueueRemovalUndo? = null
+)
+
+@HiltViewModel
+class QueueViewModel @Inject constructor(
+    private val queueRepository: QueueRepository,
+    preferencesDataStore: UserPreferencesDataStore
+) : ViewModel() {
+
+    private val pendingUndo = MutableStateFlow<QueueRemovalUndo?>(null)
+
+    val uiState: StateFlow<QueueUiState> = combine(
+        queueRepository.observeQueue(),
+        preferencesDataStore.settings,
+        pendingUndo
+    ) { items, settings, undo ->
+        QueueUiState(
+            items = items,
+            totalRemainingMs = PlaybackQueueSync.calculateSpeedAdjustedRemainingMs(
+                items = items,
+                playbackSpeed = settings.playbackSpeed
+            ),
+            playbackSpeed = settings.playbackSpeed,
+            pendingUndo = undo
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = QueueUiState()
+    )
+
+    fun reorderQueue(orderedEpisodeIds: List<Long>) {
+        viewModelScope.launch {
+            queueRepository.reorderQueue(orderedEpisodeIds)
+        }
+    }
+
+    fun removeFromQueue(item: QueueEpisodeItem) {
+        val snapshotIds = uiState.value.items.map { it.episode.id }
+        viewModelScope.launch {
+            queueRepository.removeFromQueue(item.episode.id)
+            pendingUndo.value = QueueRemovalUndo(
+                episodeId = item.episode.id,
+                title = item.episode.title,
+                previousOrderedIds = snapshotIds
+            )
+        }
+    }
+
+    fun undoRemoval(undo: QueueRemovalUndo) {
+        viewModelScope.launch {
+            queueRepository.reorderQueue(undo.previousOrderedIds)
+        }
+    }
+
+    fun consumeUndo() {
+        pendingUndo.value = null
+    }
+
+    fun clearQueue() {
+        viewModelScope.launch { queueRepository.clearQueue() }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QueueScreen(
+    activeEpisodeId: Long?,
+    isPlaying: Boolean,
+    onPlayEpisode: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+    viewModel: QueueViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val haptics = LocalHapticFeedback.current
+    val lazyListState = rememberLazyListState()
+
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    // Local mutable list for zero-jank 60/120fps drag-to-reorder before atomic Room commit
+    val displayedItems = remember { mutableStateListOf<QueueEpisodeItem>() }
+    var draggingEpisodeId by remember { mutableStateOf<Long?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(uiState.items, draggingEpisodeId) {
+        if (draggingEpisodeId == null) {
+            displayedItems.clear()
+            displayedItems.addAll(uiState.items)
+        }
+    }
+
+    LaunchedEffect(uiState.pendingUndo) {
+        val undo = uiState.pendingUndo ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = "Removed from Up Next",
+            actionLabel = "Undo",
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.undoRemoval(undo)
+        }
+        viewModel.consumeUndo()
+    }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            LargeTopAppBar(
+                title = { Text("Up Next", fontWeight = FontWeight.Bold) },
+                actions = {
+                    if (displayedItems.isNotEmpty()) {
+                        IconButton(onClick = { showClearDialog = true }) {
+                            Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear queue")
+                        }
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                    }
+                },
+                scrollBehavior = scrollBehavior
+            )
+        }
+    ) { innerPadding ->
+        if (displayedItems.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(44.dp)
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "Up Next is empty",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Queue episodes from Listen or Podcasts, then drag to reorder your lineup.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            LazyColumn(
+                state = lazyListState,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                item(key = "queue_summary_header") {
+                    QueueSummaryBanner(
+                        count = displayedItems.size,
+                        totalRemainingMs = uiState.totalRemainingMs,
+                        playbackSpeed = uiState.playbackSpeed
+                    )
+                }
+
+                itemsIndexed(
+                    items = displayedItems,
+                    key = { _, item -> item.episode.id }
+                ) { index, item ->
+                    val epId = item.episode.id
+                    val isDragging = draggingEpisodeId == epId
+                    val isCurrentPlaying = epId == activeEpisodeId && isPlaying
+
+                    val elevation by animateDpAsState(
+                        targetValue = if (isDragging) 10.dp else 0.dp,
+                        label = "queueDragElevation"
+                    )
+                    val scale by animateFloatAsState(
+                        targetValue = if (isDragging) 1.025f else 1f,
+                        label = "queueDragScale"
+                    )
+
+                    val dismissState = rememberSwipeToDismissBoxState()
+                    LaunchedEffect(dismissState.currentValue) {
+                        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                            viewModel.removeFromQueue(item)
+                        }
+                    }
+
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        enableDismissFromStartToEnd = false,
+                        enableDismissFromEndToStart = !isDragging,
+                        backgroundContent = {
+                            Box(
+                                contentAlignment = Alignment.CenterEnd,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(MaterialTheme.colorScheme.errorContainer)
+                                    .padding(horizontal = 20.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = "Remove",
+                                    tint = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .zIndex(if (isDragging) 1f else 0f)
+                            .graphicsLayer {
+                                translationY = if (isDragging) dragOffsetY else 0f
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .then(if (!isDragging) Modifier.animateItem() else Modifier)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = when {
+                                isDragging -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                isCurrentPlaying -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                                else -> MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            shadowElevation = elevation,
+                            onClick = { onPlayEpisode(epId) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Drag Handle
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .pointerInput(epId) {
+                                            detectDragGestures(
+                                                onDragStart = {
+                                                    draggingEpisodeId = epId
+                                                    dragOffsetY = 0f
+                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                },
+                                                onDragEnd = {
+                                                    val finalOrder = displayedItems.map { it.episode.id }
+                                                    draggingEpisodeId = null
+                                                    dragOffsetY = 0f
+                                                    viewModel.reorderQueue(finalOrder)
+                                                },
+                                                onDragCancel = {
+                                                    draggingEpisodeId = null
+                                                    dragOffsetY = 0f
+                                                    displayedItems.clear()
+                                                    displayedItems.addAll(uiState.items)
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    dragOffsetY += dragAmount.y
+
+                                                    val currentIdx = displayedItems.indexOfFirst { it.episode.id == epId }
+                                                    if (currentIdx == -1) return@detectDragGestures
+
+                                                    val visibleItems = lazyListState.layoutInfo.visibleItemsInfo
+                                                    val draggedInfo = visibleItems.firstOrNull { it.key == epId }
+                                                    val itemHeight = (draggedInfo?.size ?: 180).toFloat()
+                                                    val threshold = itemHeight * 0.6f
+
+                                                    if (dragOffsetY > threshold && currentIdx < displayedItems.lastIndex) {
+                                                        val moved = displayedItems.removeAt(currentIdx)
+                                                        displayedItems.add(currentIdx + 1, moved)
+                                                        dragOffsetY -= itemHeight
+                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    } else if (dragOffsetY < -threshold && currentIdx > 0) {
+                                                        val moved = displayedItems.removeAt(currentIdx)
+                                                        displayedItems.add(currentIdx - 1, moved)
+                                                        dragOffsetY += itemHeight
+                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
+                                                }
+                                            )
+                                        }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DragHandle,
+                                        contentDescription = "Drag to reorder",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(4.dp))
+
+                                ArtworkImage(
+                                    url = item.effectiveArtworkUrl,
+                                    contentDescription = item.podcastTitle,
+                                    cornerRadius = 12.dp,
+                                    modifier = Modifier.size(50.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.episode.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val rem = TimeFormatters.formatRemainingHuman(
+                                        item.episode.durationMs,
+                                        item.episode.playbackPositionMs
+                                    )
+                                    Text(
+                                        text = listOf(item.podcastTitle, rem)
+                                            .filter { it.isNotBlank() }
+                                            .joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                FilledTonalIconButton(onClick = { onPlayEpisode(epId) }) {
+                                    Icon(
+                                        imageVector = if (isCurrentPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        contentDescription = if (isCurrentPlaying) "Pause" else "Play"
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text("Clear Up Next?") },
+            text = { Text("Remove all ${displayedItems.size} episodes from your play queue?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearDialog = false
+                        viewModel.clearQueue()
+                    }
+                ) {
+                    Text("Clear", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun QueueSummaryBanner(
+    count: Int,
+    totalRemainingMs: Long,
+    playbackSpeed: Float
+) {
+    val countLabel = "$count episode${if (count == 1) "" else "s"}"
+    val durationLabel = TimeFormatters.formatDurationHuman(totalRemainingMs)
+    val speedSuffix = if (abs(playbackSpeed - 1.0f) >= 0.05f) {
+        String.format(Locale.US, " at %.1fx", playbackSpeed)
+    } else {
+        ""
+    }
+    val summary = if (durationLabel.isNotBlank()) {
+        "$countLabel · $durationLabel left$speedSuffix"
+    } else {
+        countLabel
+    }
+
+    Row(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = summary,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Drag to reorder · Swipe to remove",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}

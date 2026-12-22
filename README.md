@@ -1,0 +1,110 @@
+<p align="center">
+  <img src="assets/feature-graphic.png" alt="Podde — Minimalist Offline-First FOSS Podcast Player" width="100%" />
+</p>
+
+<h1 align="center">Podde</h1>
+
+<p align="center">
+  <strong>A minimalist, offline-first, 100% FOSS Android podcast player — built with Material 3 Expressive &amp; Jetpack Media3.</strong>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
+  <img src="https://img.shields.io/badge/100%25-FOSS-2ea44f.svg" alt="100% FOSS" />
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg?logo=android&logoColor=white" alt="Android 8.0+" />
+  <a href="https://github.com/fraggelabs/podde/releases"><img src="https://img.shields.io/github/v/release/fraggelabs/podde?label=Release" alt="Latest Release" /></a>
+  <a href="https://obtainium.imranr.dev/"><img src="https://img.shields.io/badge/Install%20with-Obtainium-6B4EFF.svg" alt="Install with Obtainium" /></a>
+</p>
+
+---
+
+**Podde** is a quiet, cozy listening pod for your podcasts. No accounts, no ads, no tracking, no social feeds, and no algorithmic clutter — just your subscriptions, smart playlists, automatic offline downloads, and a tactile **Material 3 Expressive** interface.
+
+## Screenshots
+
+<p align="center">
+  <img src="assets/screenshots/listen.png" alt="Listen — Smart Playlists & Mini-Player" width="23%" />
+  &nbsp;
+  <img src="assets/screenshots/now-playing.png" alt="Now Playing — Wavy Seek Bar & Artwork Tint" width="23%" />
+  &nbsp;
+  <img src="assets/screenshots/podcasts.png" alt="Podcasts Grid" width="23%" />
+  &nbsp;
+  <img src="assets/screenshots/settings.png" alt="Settings — Dynamic Color & Custom Palettes" width="23%" />
+</p>
+
+## Features
+
+- **Smart Playlists (Dynamic Filters):**
+  - **New Releases** & **In Progress** update automatically via reactive Room `Flow` queries (strictly mutually exclusive with a 5-second accidental-tap threshold and configurable timeframe).
+  - **Up Next Queue** with haptic drag-to-reorder, swipe-to-remove with Undo, speed-adjusted total remaining duration, and live synchronization with Media3 playback.
+- **Rock-Solid Playback & Gentle Sleep Timer:**
+  - Powered by **Jetpack Media3** (`ExoPlayer`, `MediaLibraryService`, `MediaSession`) for reliable background playback, lock-screen & notification controls, audio focus, and auto-pause on headphone disconnect.
+  - Persistent **Mini-Player** expanding into full-screen **Now Playing** with an animated **Wavy Seek Bar**, subtle artwork-tinted wash, variable speed (`0.5x–3.0x`), and sanitized **Show Notes** with clickable links & seekable timestamps.
+  - **Sleep Timer** (`15 / 30 / 45 / 60 min`, *End of current episode*, `+5 min` extension) with a smooth **10-second fade-out** before pausing.
+- **Smart Offline Downloads & Automatic Cleanup:**
+  - Background RSS syncing (`ETag` / `If-Modified-Since` conditional GET) chained into resumable HTTP `Range` downloads via **WorkManager** (with Wi-Fi-only and battery constraints).
+  - **Back-catalog protection:** Never floods storage on subscribe (configurable `None` or `Latest 1` on manual subscribe; always `0` on bulk OPML import).
+  - **Auto-delete** completed episodes (immediately or after 24h) and **Keep latest N per show** (`1 / 3 / 5 / 10 / All`, default `5`).
+- **Material 3 Expressive Theming:**
+  - System / Light / Dark modes, Android 12+ **Dynamic Color (Material You)**, and 5 custom tonal seed palettes (*Ocean*, *Forest*, *Terracotta*, *Violet*, *Monochrome*).
+- **Easy Migration:**
+  - Search podcasts via the public iTunes Search API, paste any RSS/Atom URL directly, or **Import / Export OPML** from Settings.
+
+---
+
+## Install via Obtainium
+
+Podde is designed to be installed and kept up-to-date directly from GitHub Releases using **[Obtainium](https://github.com/ImranR98/Obtainium)**:
+
+1. Open **Obtainium** on your Android device.
+2. Tap **Add App**.
+3. Enter the repository URL:
+   ```text
+   https://github.com/fraggelabs/podde
+   ```
+4. Tap **Add** — Obtainium automatically detects the signed `podde-v*.apk` attached to each GitHub Release and notifies you of updates.
+
+> You can also download the latest APK directly from the [Releases](https://github.com/fraggelabs/podde/releases) page.
+
+---
+
+## 100% FOSS & Privacy
+
+Podde is built from the ground up to respect your privacy and freedom:
+
+- **Zero proprietary libraries:** No Google Play Services, no Firebase, no Crashlytics, no analytics, and no ad SDKs.
+- **Reproducible FOSS APK:** Google Play's proprietary `dependenciesInfo` signing block is explicitly disabled (`includeInApk = false`, `includeInBundle = false`).
+- **Offline-first & local:** All subscriptions, listening progress, queues, and audio files stay strictly on your device.
+- **Transparent network access:** Podde only connects to the podcast RSS feeds & audio servers you subscribe to, plus the optional unauthenticated iTunes Search API when you type a search query (never contacted if you add feeds via direct RSS URL or OPML).
+
+---
+
+## Building from Source
+
+### Requirements
+- JDK 17+ (or Android Studio's bundled JBR)
+- Android SDK (`compileSdk 37.1`, `minSdk 26`)
+
+### Build & Test
+```bash
+# Run unit & in-memory Room database tests
+./gradlew testDebugUnitTest
+
+# Assemble debug APK
+./gradlew assembleDebug
+```
+
+### Signed Release Builds (for Obtainium / GitHub Releases)
+Set the following environment variables (or GitHub Actions repository secrets) to produce consistently signed release APKs:
+- `PODDE_KEYSTORE_BASE64` (GitHub Actions secret) / `PODDE_KEYSTORE_PATH` (local file path)
+- `PODDE_KEYSTORE_PASSWORD`
+- `PODDE_KEY_ALIAS`
+- `PODDE_KEY_PASSWORD`
+
+Tagging a commit (`git tag v0.1.0 && git push origin v0.1.0`) automatically runs tests, builds the release APK, and publishes a GitHub Release ready for Obtainium.
+
+---
+
+## License
+
+Podde is free and open-source software licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) for details.

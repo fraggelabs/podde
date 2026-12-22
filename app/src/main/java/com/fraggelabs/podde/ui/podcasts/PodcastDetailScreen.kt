@@ -1,0 +1,403 @@
+package com.fraggelabs.podde.ui.podcasts
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fraggelabs.podde.core.common.TimeFormatters
+import com.fraggelabs.podde.core.database.model.EpisodeWithPodcast
+import com.fraggelabs.podde.core.designsystem.components.ArtworkImage
+import com.fraggelabs.podde.core.designsystem.components.DownloadStatusButton
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun PodcastDetailScreen(
+    activeEpisodeId: Long?,
+    isPlaying: Boolean,
+    onPlayEpisode: (Long) -> Unit,
+    onBack: () -> Unit,
+    viewModel: PodcastDetailViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val downloadProgress by viewModel.downloadProgress.collectAsStateWithLifecycle()
+    var showUnsubscribeDialog by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.message) {
+        uiState.message?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.consumeMessage()
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = uiState.podcast?.title.orEmpty(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = viewModel::refresh) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh feed")
+                    }
+                    IconButton(onClick = { showUnsubscribeDialog = true }) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Unsubscribe")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            LazyColumn(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                uiState.podcast?.let { podcast ->
+                    item(key = "header") {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ArtworkImage(
+                                    url = podcast.artworkUrl,
+                                    contentDescription = podcast.title,
+                                    cornerRadius = 22.dp,
+                                    modifier = Modifier.size(104.dp)
+                                )
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = podcast.title,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (podcast.author.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = podcast.author,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+
+                            val cleanDescription = remember(podcast.description) {
+                                TimeFormatters.stripHtml(podcast.description)
+                            }
+                            if (cleanDescription.isNotBlank()) {
+                                var expanded by remember { mutableStateOf(false) }
+                                Text(
+                                    text = cleanDescription,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = if (expanded) Int.MAX_VALUE else 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (cleanDescription.length > 140) {
+                                    TextButton(
+                                        onClick = { expanded = !expanded },
+                                        contentPadding = PaddingValues(0.dp)
+                                    ) {
+                                        Text(if (expanded) "Show less" else "Read more")
+                                    }
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Auto-download new episodes",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Text(
+                                            text = "Only downloads episodes released after subscribing",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = podcast.autoDownloadEnabled,
+                                        onCheckedChange = viewModel::setAutoDownload
+                                    )
+                                }
+                            }
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                            ) {
+                                val filters = PodcastEpisodeFilter.entries
+                                filters.forEachIndexed { index, filter ->
+                                    val count = when (filter) {
+                                        PodcastEpisodeFilter.ALL -> uiState.allEpisodeCount
+                                        PodcastEpisodeFilter.UNPLAYED -> uiState.unplayedCount
+                                        PodcastEpisodeFilter.DOWNLOADED -> uiState.downloadedCount
+                                    }
+                                    val shapes = when (index) {
+                                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                        filters.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                    }
+                                    ToggleButton(
+                                        checked = uiState.selectedFilter == filter,
+                                        onCheckedChange = { if (it) viewModel.selectFilter(filter) },
+                                        shapes = shapes,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = "${filter.label} ($count)",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                items(uiState.episodes, key = { it.episode.id }) { item ->
+                    PodcastEpisodeRow(
+                        item = item,
+                        isCurrentlyPlaying = item.episode.id == activeEpisodeId && isPlaying,
+                        liveDownloadProgress = downloadProgress[item.episode.id],
+                        onPlayClick = { onPlayEpisode(item.episode.id) },
+                        onDownloadClick = { viewModel.downloadEpisode(item.episode.id) },
+                        onDeleteDownloadClick = { viewModel.deleteDownload(item.episode.id) },
+                        onPlayNext = { viewModel.addPlayNext(item.episode.id) },
+                        onPlayLast = { viewModel.addPlayLast(item.episode.id) },
+                        onToggleCompleted = {
+                            viewModel.markCompleted(item.episode.id, !item.episode.isCompleted)
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showUnsubscribeDialog) {
+        AlertDialog(
+            onDismissRequest = { showUnsubscribeDialog = false },
+            title = { Text("Unsubscribe?") },
+            text = { Text("This removes ${uiState.podcast?.title ?: "this podcast"} and its local episode history from your device.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showUnsubscribeDialog = false
+                        viewModel.unsubscribe(onBack)
+                    }
+                ) {
+                    Text("Unsubscribe", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUnsubscribeDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PodcastEpisodeRow(
+    item: EpisodeWithPodcast,
+    isCurrentlyPlaying: Boolean,
+    liveDownloadProgress: Float?,
+    onPlayClick: () -> Unit,
+    onDownloadClick: () -> Unit,
+    onDeleteDownloadClick: () -> Unit,
+    onPlayNext: () -> Unit,
+    onPlayLast: () -> Unit,
+    onToggleCompleted: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val ep = item.episode
+    val dateLabel = remember(ep.publishedAt) { TimeFormatters.formatPublishedDate(ep.publishedAt) }
+    val durationLabel = remember(ep.durationMs, ep.playbackPositionMs) {
+        TimeFormatters.formatRemainingHuman(ep.durationMs, ep.playbackPositionMs)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (isCurrentlyPlaying) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        onClick = onPlayClick,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (dateLabel.isNotBlank()) {
+                        Text(
+                            text = dateLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (durationLabel.isNotBlank()) {
+                        Text(
+                            text = "· $durationLabel",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    if (ep.isCompleted) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Played",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = ep.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (ep.isCompleted) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                )
+            }
+            DownloadStatusButton(
+                status = ep.downloadStatus,
+                liveProgress = liveDownloadProgress,
+                onDownload = onDownloadClick,
+                onDeleteOrCancel = onDeleteDownloadClick
+            )
+            FilledTonalIconButton(onClick = onPlayClick) {
+                Icon(
+                    imageVector = if (isCurrentlyPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (isCurrentlyPlaying) "Pause" else "Play"
+                )
+            }
+            IconButton(onClick = { menuExpanded = true }) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = "Episode actions")
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Play Next") },
+                        onClick = {
+                            menuExpanded = false
+                            onPlayNext()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Play Last") },
+                        onClick = {
+                            menuExpanded = false
+                            onPlayLast()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (ep.isCompleted) "Mark Unplayed" else "Mark Played") },
+                        onClick = {
+                            menuExpanded = false
+                            onToggleCompleted()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
