@@ -20,7 +20,8 @@ private val Context.poddeDataStore: DataStore<Preferences> by preferencesDataSto
 
 @Singleton
 class UserPreferencesDataStore @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val secretCipher: SyncSecretCipher
 ) {
     private object Keys {
         val APP_LANGUAGE = stringPreferencesKey("app_language")
@@ -64,7 +65,7 @@ class UserPreferencesDataStore @Inject constructor(
             playbackSpeed = prefs[Keys.PLAYBACK_SPEED] ?: 1.0f,
             syncEnabled = prefs[Keys.SYNC_ENABLED] ?: false,
             syncServerUrl = prefs[Keys.SYNC_SERVER_URL] ?: "",
-            syncApiKey = prefs[Keys.SYNC_API_KEY] ?: "",
+            syncApiKey = secretCipher.decrypt(prefs[Keys.SYNC_API_KEY]),
             lastSyncAt = prefs[Keys.LAST_SYNC_AT] ?: 0L,
             queueUpdatedAt = prefs[Keys.QUEUE_UPDATED_AT] ?: 0L
         )
@@ -128,10 +129,11 @@ class UserPreferencesDataStore @Inject constructor(
     suspend fun setSyncServerConfig(serverUrl: String, apiKey: String) {
         val cleanedUrl = serverUrl.trim().trimEnd('/')
         val cleanedKey = apiKey.trim()
+        val encryptedKey = if (cleanedKey.isEmpty()) "" else secretCipher.encrypt(cleanedKey)
         context.poddeDataStore.edit { prefs ->
             val previousUrl = prefs[Keys.SYNC_SERVER_URL] ?: ""
             prefs[Keys.SYNC_SERVER_URL] = cleanedUrl
-            prefs[Keys.SYNC_API_KEY] = cleanedKey
+            prefs[Keys.SYNC_API_KEY] = encryptedKey
             if (previousUrl != cleanedUrl) {
                 prefs[Keys.LAST_SYNC_AT] = 0L
             }

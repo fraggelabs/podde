@@ -24,7 +24,13 @@ class EpisodeFileManager @Inject constructor(
 
     fun deleteFile(path: String?): Boolean {
         if (path.isNullOrBlank()) return false
+        val rootCanonical = runCatching { episodesRootDir.canonicalPath }.getOrNull() ?: return false
         val file = File(path)
+        val fileCanonical = runCatching { file.canonicalPath }.getOrNull() ?: return false
+        // Strictly confine deletions inside private episodesRootDir (path-traversal defense)
+        if (!fileCanonical.startsWith(rootCanonical + File.separator)) {
+            return false
+        }
         val tmp = tempFile(file)
         if (tmp.exists()) tmp.delete()
         return if (file.exists()) file.delete() else false

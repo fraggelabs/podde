@@ -29,6 +29,11 @@ class EpisodeDownloader @Inject constructor(
         onProgressNotification: (suspend (episodeTitle: String, progress: Float) -> Unit)? = null
     ): Boolean = withContext(Dispatchers.IO) {
         val episode = episodeDao.getById(episodeId) ?: return@withContext false
+        if (!episode.audioUrl.startsWith("http://", ignoreCase = true) &&
+            !episode.audioUrl.startsWith("https://", ignoreCase = true)
+        ) {
+            return@withContext false
+        }
 
         // Skip if already downloaded and file is intact
         val existingPath = episode.localFilePath
@@ -87,8 +92,11 @@ class EpisodeDownloader @Inject constructor(
                             coroutineContext.ensureActive()
                             val read = input.read(buffer)
                             if (read == -1) break
-                            output.write(buffer, 0, read)
                             downloadedBytes += read
+                            if (downloadedBytes > MAX_DOWNLOAD_BYTES) {
+                                throw IOException("Audio download exceeded maximum allowed size ($MAX_DOWNLOAD_BYTES bytes)")
+                            }
+                            output.write(buffer, 0, read)
 
                             val now = System.currentTimeMillis()
                             if (totalBytes > 0L && (now - lastEmitTimeMs) >= PROGRESS_EMIT_INTERVAL_MS) {
@@ -132,5 +140,6 @@ class EpisodeDownloader @Inject constructor(
 
     companion object {
         private const val PROGRESS_EMIT_INTERVAL_MS = 200L
+        private const val MAX_DOWNLOAD_BYTES = 1024L * 1024L * 1024L // 1 GB safety cap
     }
 }

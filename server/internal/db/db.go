@@ -153,6 +153,12 @@ CREATE TABLE IF NOT EXISTS queue_state (
 	updated_at INTEGER NOT NULL DEFAULT 0
 );
 INSERT OR IGNORE INTO queue_state (id, items_json, updated_at) VALUES (1, '[]', 0);
+
+CREATE TABLE IF NOT EXISTS sessions (
+	token_hash TEXT PRIMARY KEY,
+	expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 `
 	_, err := s.sqlDB.Exec(schema)
 	return err
@@ -612,6 +618,34 @@ func (s *Store) SetQueueLWW(ctx context.Context, items []QueueEntry, updatedAt i
 	}
 	_, err = s.sqlDB.ExecContext(ctx, `UPDATE queue_state SET items_json = ?, updated_at = ? WHERE id = 1`, string(raw), updatedAt)
 	return err == nil, err
+}
+
+func (s *Store) CreateSession(ctx context.Context, tokenHash string, expiresAtMs int64) error {
+	now := time.Now().UnixMilli()
+	_, _ = s.sqlDB.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now)
+	_, err := s.sqlDB.ExecContext(ctx, `INSERT OR REPLACE INTO sessions (token_hash, expires_at) VALUES (?, ?)`, tokenHash, expiresAtMs)
+	return err
+}
+
+func (s *Store) ValidateSession(ctx context.Context, tokenHash string, nowMs int64) (bool, error) {
+	var expiresAt int64
+	err := s.sqlDB.QueryRowContext(ctx, `SELECT expires_at FROM sessions WHERE token_hash = ?`, tokenHash).Scan(&expiresAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if expiresAt <= nowMs {
+		_, _ = s.sqlDB.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, tokenHash)
+		return false, nil
+	}
+	return true, nil
+}
+
+func (s *Store) DeleteSession(ctx context.Context, tokenHash string) error {
+	_, err := s.sqlDB.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, tokenHash)
+	return err
 }
 
 func (s *Store) queryEpisodes(ctx context.Context, query string, args ...any) ([]Episode, error) {

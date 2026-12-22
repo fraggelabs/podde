@@ -60,4 +60,19 @@ class EpisodeFileManagerTest {
         assertTrue(activeTmp.exists())
         assertEquals(2048L, manager.calculateTotalDownloadedBytes())
     }
+
+    @Test
+    fun deleteFile_refusesPathTraversalOutsideEpisodesRootDir() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = EpisodeFileManager(context)
+        val outsideFile = File(context.filesDir, "sensitive_sibling.txt").apply {
+            writeText("do not delete")
+        }
+        val traversalPath = File(manager.episodesRootDir, "../sensitive_sibling.txt").path
+
+        assertFalse(manager.deleteFile(outsideFile.absolutePath))
+        assertFalse(manager.deleteFile(traversalPath))
+        assertTrue(outsideFile.exists())
+        outsideFile.delete()
+    }
 }

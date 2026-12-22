@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude DataStore (optional sync credentials) and local audio downloads on Android 8-11 -->
+    <exclude domain="file" path="datastore/" />
+    <exclude domain="file" path="episodes/" />
+</full-backup-content>

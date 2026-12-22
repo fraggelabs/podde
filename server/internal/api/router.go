@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,16 +13,19 @@ import (
 
 	"github.com/fraggelabs/podde/server/internal/auth"
 	"github.com/fraggelabs/podde/server/internal/db"
+	"github.com/fraggelabs/podde/server/internal/netsec"
 	"github.com/fraggelabs/podde/server/internal/rss"
 	podsSync "github.com/fraggelabs/podde/server/internal/sync"
 )
 
 type Server struct {
-	store   *db.Store
-	guard   *auth.Guard
-	poller  *rss.Poller
-	syncEng *podsSync.Engine
-	webUI   http.Handler
+	store             *db.Store
+	guard             *auth.Guard
+	poller            *rss.Poller
+	syncEng           *podsSync.Engine
+	webUI             http.Handler
+	streamClient      *http.Client
+	allowPrivateFeeds bool
 }
 
 func NewServer(
@@ -29,13 +34,17 @@ func NewServer(
 	poller *rss.Poller,
 	syncEng *podsSync.Engine,
 	webUI http.Handler,
+	allowPrivateFeeds bool,
 ) http.Handler {
 	s := &Server{
-		store:   store,
-		guard:   guard,
-		poller:  poller,
-		syncEng: syncEng,
-		webUI:   webUI,
+		store:             store,
+		guard:             guard,
+		poller:            poller,
+		syncEng:           syncEng,
+		webUI:             webUI,
+		allowPrivateFeeds: allowPrivateFeeds,
+		// Shared SSRF-safe HTTP client with connection pooling and no total timeout for long audio streams
+		streamClient: netsec.NewSafeHTTPClient(0, allowPrivateFeeds),
 	}
 
 	mux := http.NewServeMux()
@@ -84,14 +93,36 @@ func NewServer(
 		})
 	}
 
-	return mux
+	return securityHeadersMiddleware(mux)
+}
+
+func securityHeadersMiddleware(next http.Handler) http.Handler {
+	const csp = "default-src 'self'; " +
+		"script-src 'self'; " +
+		"style-src 'self' 'unsafe-inline'; " +
+		"img-src 'self' https: http: data:; " +
+		"media-src 'self'; " +
+		"connect-src 'self'; " +
+		"object-src 'none'; " +
+		"base-uri 'self'; " +
+		"form-action 'self'; " +
+		"frame-ancestors 'none'"
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Content-Security-Policy", csp)
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":  "ok",
 		"service": "podde-server",
-		"version": "0.3.0",
+		"version": "0.3.1",
 	})
 }
 
@@ -108,16 +139,20 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.guard.VerifyAPIKey(body.APIKey) {
-		s.guard.RecordLoginFailure(r)
+		s.guard.RecordAuthFailure(r)
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid api key"})
 		return
 	}
-	s.guard.SetSessionCookie(w, r)
+	if err := s.guard.CreateSessionCookie(w, r); err != nil {
+		slog.Error("failed to create web session", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]bool{"authenticated": true})
 }
 
-func (s *Server) handleLogout(w http.ResponseWriter, _ *http.Request) {
-	s.guard.ClearSessionCookie(w)
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	s.guard.ClearSessionCookie(w, r)
 	writeJSON(w, http.StatusOK, map[string]bool{"authenticated": false})
 }
 
@@ -135,7 +170,8 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := s.syncEng.Sync(r.Context(), req)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		slog.Error("sync failed", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "sync failed"})
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -144,7 +180,8 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleListPodcasts(w http.ResponseWriter, r *http.Request) {
 	podcasts, err := s.store.ListActivePodcasts(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		slog.Error("list podcasts failed", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 		return
 	}
 	if podcasts == nil {
@@ -162,13 +199,24 @@ func (s *Server) handleSubscribePodcast(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	feedURL := strings.TrimSpace(body.FeedURL)
+	if _, err := netsec.ValidateHTTPURL(feedURL, s.allowPrivateFeeds); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid or disallowed feed URL"})
+		return
+	}
+
 	now := time.Now().UnixMilli()
 	if _, err := s.store.UpsertSubscriptionLWW(r.Context(), feedURL, now, false, now); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		slog.Error("upsert subscription failed", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 		return
 	}
 	if err := s.poller.RefreshFeed(r.Context(), feedURL); err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		slog.Warn("subscribe feed fetch failed", "feedUrl", feedURL, "err", err)
+		if errors.Is(err, netsec.ErrBlockedAddress) || errors.Is(err, netsec.ErrDisallowedScheme) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "disallowed feed URL"})
+			return
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "failed to fetch podcast feed"})
 		return
 	}
 	pod, _ := s.store.GetPodcast(r.Context(), feedURL)
@@ -183,7 +231,8 @@ func (s *Server) handleUnsubscribePodcast(w http.ResponseWriter, r *http.Request
 	}
 	now := time.Now().UnixMilli()
 	if _, err := s.store.UpsertSubscriptionLWW(r.Context(), feedURL, 0, true, now); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		slog.Error("unsubscribe failed", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"unsubscribed": true})
@@ -193,7 +242,8 @@ func (s *Server) handleRefreshPodcasts(w http.ResponseWriter, r *http.Request) {
 	feedURL := strings.TrimSpace(r.URL.Query().Get("feedUrl"))
 	if feedURL != "" {
 		if err := s.poller.RefreshFeed(r.Context(), feedURL); err != nil {
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+			slog.Warn("refresh single feed failed", "feedUrl", feedURL, "err", err)
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "failed to refresh feed"})
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]int{"refreshed": 1})
@@ -209,9 +259,18 @@ func (s *Server) handlePreviewPodcast(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "feedUrl is required"})
 		return
 	}
+	if _, err := netsec.ValidateHTTPURL(feedURL, s.allowPrivateFeeds); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid or disallowed feed URL"})
+		return
+	}
 	parsed, finalURL, err := s.poller.FetchPreview(r.Context(), feedURL)
 	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		slog.Warn("preview fetch failed", "feedUrl", feedURL, "err", err)
+		if errors.Is(err, netsec.ErrBlockedAddress) || errors.Is(err, netsec.ErrDisallowedScheme) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "disallowed feed URL"})
+			return
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "failed to load podcast preview"})
 		return
 	}
 	eps := parsed.Episodes
@@ -233,7 +292,8 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query().Get("q")
 	results, err := s.poller.SearchItunes(r.Context(), q)
 	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		slog.Warn("iTunes search failed", "err", err)
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "podcast search failed"})
 		return
 	}
 	writeJSON(w, http.StatusOK, results)
@@ -252,7 +312,8 @@ func (s *Server) handleNewReleases(w http.ResponseWriter, r *http.Request) {
 	}
 	eps, err := s.store.ListNewReleases(r.Context(), cutoff)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		slog.Error("list new releases failed", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 		return
 	}
 	if eps == nil {
@@ -264,7 +325,8 @@ func (s *Server) handleNewReleases(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleInProgress(w http.ResponseWriter, r *http.Request) {
 	eps, err := s.store.ListInProgress(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		slog.Error("list in-progress failed", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 		return
 	}
 	if eps == nil {
@@ -281,7 +343,8 @@ func (s *Server) handleListEpisodes(w http.ResponseWriter, r *http.Request) {
 	}
 	eps, err := s.store.ListEpisodesForPodcast(r.Context(), feedURL)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		slog.Error("list episodes failed", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 		return
 	}
 	if eps == nil {
@@ -305,7 +368,7 @@ func (s *Server) handleUpdateEpisodeState(w http.ResponseWriter, r *http.Request
 	}
 	applied, err := s.store.UpsertEpisodeStateLWW(r.Context(), st)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid episode state"})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"applied": applied, "updatedAt": st.UpdatedAt})
@@ -319,7 +382,8 @@ func (s *Server) handleMarkAllPlayed(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body)
 	count, err := s.store.MarkAllPlayed(r.Context(), strings.TrimSpace(body.FeedURL), body.UpToPublishedAt, time.Now().UnixMilli())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		slog.Error("mark all played failed", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]int64{"marked": count})
@@ -328,7 +392,8 @@ func (s *Server) handleMarkAllPlayed(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleGetQueue(w http.ResponseWriter, r *http.Request) {
 	q, err := s.store.GetQueue(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		slog.Error("get queue failed", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 		return
 	}
 	resolved := make([]db.Episode, 0, len(q.Items))
@@ -355,7 +420,8 @@ func (s *Server) handlePutQueue(w http.ResponseWriter, r *http.Request) {
 	}
 	applied, err := s.store.SetQueueLWW(r.Context(), body.Items, body.UpdatedAt)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		slog.Error("put queue failed", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"applied": applied, "updatedAt": body.UpdatedAt})
@@ -370,6 +436,9 @@ func (s *Server) handleImportOPML(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UnixMilli()
 	imported := 0
 	for _, e := range entries {
+		if _, err := netsec.ValidateHTTPURL(e.FeedURL, s.allowPrivateFeeds); err != nil {
+			continue
+		}
 		if active, err := s.store.UpsertSubscriptionLWW(r.Context(), e.FeedURL, now, false, now); err == nil && active {
 			imported++
 		}
@@ -385,7 +454,8 @@ func (s *Server) handleImportOPML(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleExportOPML(w http.ResponseWriter, r *http.Request) {
 	podcasts, err := s.store.ListActivePodcasts(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		slog.Error("export OPML failed", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 		return
 	}
 	w.Header().Set("Content-Type", "text/x-opml; charset=utf-8")
@@ -393,8 +463,8 @@ func (s *Server) handleExportOPML(w http.ResponseWriter, r *http.Request) {
 	_ = rss.ExportOPML(podcasts, w)
 }
 
-// handleStreamAudio proxies audio strictly for known episodes in SQLite (SSRF-safe)
-// while forwarding Range headers so browser seeking works reliably even without upstream CORS headers.
+// handleStreamAudio proxies audio strictly for known episodes in SQLite using the SSRF-safe client.
+// Never forwards Cookie or Authorization headers upstream; preserves Range headers for browser seeking.
 func (s *Server) handleStreamAudio(w http.ResponseWriter, r *http.Request) {
 	feedURL := strings.TrimSpace(r.URL.Query().Get("feedUrl"))
 	guid := strings.TrimSpace(r.URL.Query().Get("guid"))
@@ -407,20 +477,29 @@ func (s *Server) handleStreamAudio(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "episode not found", http.StatusNotFound)
 		return
 	}
+	if _, err := netsec.ValidateHTTPURL(ep.AudioURL, s.allowPrivateFeeds); err != nil {
+		http.Error(w, "disallowed upstream audio URL", http.StatusBadRequest)
+		return
+	}
 
+	// Build a clean outbound request: NEVER copy Cookie or Authorization headers from client request
 	upstreamReq, err := http.NewRequestWithContext(r.Context(), http.MethodGet, ep.AudioURL, nil)
 	if err != nil {
 		http.Error(w, "invalid upstream audio url", http.StatusBadGateway)
 		return
 	}
-	upstreamReq.Header.Set("User-Agent", "PoddeServer/0.2")
+	upstreamReq.Header.Set("User-Agent", "PoddeServer/0.3")
 	if rng := r.Header.Get("Range"); rng != "" {
 		upstreamReq.Header.Set("Range", rng)
 	}
 
-	streamClient := &http.Client{Timeout: 0} // Streaming audio has no fixed total timeout
-	resp, err := streamClient.Do(upstreamReq)
+	resp, err := s.streamClient.Do(upstreamReq)
 	if err != nil {
+		slog.Warn("stream upstream failed", "feedUrl", feedURL, "err", err)
+		if errors.Is(err, netsec.ErrBlockedAddress) || errors.Is(err, netsec.ErrDisallowedScheme) {
+			http.Error(w, "disallowed upstream audio URL", http.StatusBadRequest)
+			return
+		}
 		http.Error(w, "upstream audio unavailable", http.StatusBadGateway)
 		return
 	}

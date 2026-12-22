@@ -2,6 +2,7 @@ package com.fraggelabs.podde.data.opml
 
 import android.util.Xml
 import com.fraggelabs.podde.core.database.entity.PodcastEntity
+import com.fraggelabs.podde.data.network.BoundedInputStream
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
 import java.io.OutputStream
@@ -25,9 +26,11 @@ class OpmlHandler @Inject constructor() {
      * deduplicating by feed URL, and skipping malformed/folder-only outlines.
      */
     fun parse(inputStream: InputStream): List<OpmlSubscription> {
+        val bounded = BoundedInputStream(inputStream, MAX_OPML_BYTES)
         val parser = Xml.newPullParser().apply {
             setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-            setInput(inputStream, null)
+            runCatching { setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false) }
+            setInput(bounded, null)
         }
 
         val seenUrls = LinkedHashSet<String>()
@@ -112,5 +115,9 @@ class OpmlHandler @Inject constructor() {
             }
         }
         return null
+    }
+
+    companion object {
+        private const val MAX_OPML_BYTES = 5L * 1024L * 1024L // 5 MB
     }
 }

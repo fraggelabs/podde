@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/fraggelabs/podde/server/internal/db"
+	"github.com/fraggelabs/podde/server/internal/netsec"
 )
 
 type SearchResult struct {
@@ -32,18 +33,18 @@ type OpmlEntry struct {
 }
 
 type Poller struct {
-	store      *db.Store
-	httpClient *http.Client
-	interval   time.Duration
+	store             *db.Store
+	httpClient        *http.Client
+	interval          time.Duration
+	allowPrivateFeeds bool
 }
 
-func NewPoller(store *db.Store, interval time.Duration) *Poller {
+func NewPoller(store *db.Store, interval time.Duration, allowPrivateFeeds bool) *Poller {
 	return &Poller{
-		store:    store,
-		interval: interval,
-		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
-		},
+		store:             store,
+		interval:          interval,
+		allowPrivateFeeds: allowPrivateFeeds,
+		httpClient:        netsec.NewSafeHTTPClient(30*time.Second, allowPrivateFeeds),
 	}
 }
 
@@ -105,11 +106,14 @@ func (p *Poller) RefreshAll(ctx context.Context) int {
 }
 
 func (p *Poller) FetchPreview(ctx context.Context, feedURL string) (*ParsedFeed, string, error) {
+	if _, err := netsec.ValidateHTTPURL(feedURL, p.allowPrivateFeeds); err != nil {
+		return nil, "", err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, feedURL, nil)
 	if err != nil {
 		return nil, "", err
 	}
-	req.Header.Set("User-Agent", "PoddeServer/0.2 (FOSS Podcast Sync)")
+	req.Header.Set("User-Agent", "PoddeServer/0.3 (FOSS Podcast Sync)")
 	req.Header.Set("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, */*")
 
 	resp, err := p.httpClient.Do(req)
@@ -130,6 +134,9 @@ func (p *Poller) FetchPreview(ctx context.Context, feedURL string) (*ParsedFeed,
 }
 
 func (p *Poller) RefreshFeed(ctx context.Context, feedURL string) error {
+	if _, err := netsec.ValidateHTTPURL(feedURL, p.allowPrivateFeeds); err != nil {
+		return err
+	}
 	existing, err := p.store.GetPodcast(ctx, feedURL)
 	if err != nil {
 		return err
@@ -139,7 +146,7 @@ func (p *Poller) RefreshFeed(ctx context.Context, feedURL string) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "PoddeServer/0.2 (FOSS Podcast Sync)")
+	req.Header.Set("User-Agent", "PoddeServer/0.3 (FOSS Podcast Sync)")
 	req.Header.Set("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, */*")
 	if existing != nil {
 		if existing.ETag != "" {
@@ -229,7 +236,7 @@ func (p *Poller) SearchItunes(ctx context.Context, query string) ([]SearchResult
 			PrimaryGenre   string `json:"primaryGenreName"`
 		} `json:"results"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&payload); err != nil {
 		return nil, err
 	}
 
@@ -257,6 +264,7 @@ func (p *Poller) SearchItunes(ctx context.Context, query string) ([]SearchResult
 func ParseOPML(r io.Reader) ([]OpmlEntry, error) {
 	dec := xml.NewDecoder(r)
 	dec.Strict = false
+	dec.Entity = map[string]string{}
 
 	seen := make(map[string]struct{})
 	var entries []OpmlEntry

@@ -24,6 +24,7 @@ type ParsedFeed struct {
 func ParseFeed(r io.Reader, fallbackURL string) (*ParsedFeed, error) {
 	dec := xml.NewDecoder(r)
 	dec.Strict = false
+	dec.Entity = map[string]string{} // Explicitly disallow custom XML entity expansion
 
 	for {
 		tok, err := dec.Token()
@@ -72,8 +73,12 @@ func parseRSS(dec *xml.Decoder, fallbackURL string) (*ParsedFeed, error) {
 
 			switch {
 			case local == "item":
-				if ep := parseRSSItem(dec); ep != nil {
-					feed.Episodes = append(feed.Episodes, *ep)
+				if len(feed.Episodes) < maxEpisodesPerFeed {
+					if ep := parseRSSItem(dec); ep != nil {
+						feed.Episodes = append(feed.Episodes, *ep)
+					}
+				} else {
+					skipElement(dec)
 				}
 			case local == "title" && !isItunes && feed.Title == "":
 				feed.Title = readText(dec)
@@ -88,14 +93,14 @@ func parseRSS(dec *xml.Decoder, fallbackURL string) (*ParsedFeed, error) {
 			case local == "summary" && isItunes && feed.Description == "":
 				feed.Description = readText(dec)
 			case local == "link" && !isItunes && feed.WebsiteURL == "":
-				feed.WebsiteURL = readText(dec)
+				feed.WebsiteURL = sanitizeHTTPURL(readText(dec))
 			case local == "image" && isItunes:
-				if href := attrValue(t.Attr, "href"); href != "" {
+				if href := sanitizeHTTPURL(attrValue(t.Attr, "href")); href != "" {
 					feed.ArtworkURL = href
 				}
 				skipElement(dec)
 			case local == "image" && !isItunes:
-				if url := readNestedTagText(dec, "url"); url != "" && feed.ArtworkURL == "" {
+				if url := sanitizeHTTPURL(readNestedTagText(dec, "url")); url != "" && feed.ArtworkURL == "" {
 					feed.ArtworkURL = url
 				}
 			default:
@@ -150,7 +155,7 @@ func parseRSSItem(dec *xml.Decoder) *db.Episode {
 			case local == "summary" && isItunes:
 				itunesSummary = readText(dec)
 			case local == "enclosure":
-				u := attrValue(t.Attr, "url")
+				u := sanitizeHTTPURL(attrValue(t.Attr, "url"))
 				mt := attrValue(t.Attr, "type")
 				sz, _ := strconv.ParseInt(attrValue(t.Attr, "length"), 10, 64)
 				if u != "" && (audioURL == "" || strings.HasPrefix(strings.ToLower(mt), "audio/")) {
@@ -162,7 +167,7 @@ func parseRSSItem(dec *xml.Decoder) *db.Episode {
 				}
 				skipElement(dec)
 			case local == "content" && isMedia:
-				u := attrValue(t.Attr, "url")
+				u := sanitizeHTTPURL(attrValue(t.Attr, "url"))
 				mt := attrValue(t.Attr, "type")
 				med := strings.ToLower(attrValue(t.Attr, "medium"))
 				if u != "" && audioURL == "" && (med == "audio" || strings.HasPrefix(strings.ToLower(mt), "audio/") || looksLikeAudio(u)) {
@@ -173,7 +178,7 @@ func parseRSSItem(dec *xml.Decoder) *db.Episode {
 				}
 				skipElement(dec)
 			case local == "image" && isItunes:
-				if href := attrValue(t.Attr, "href"); href != "" {
+				if href := sanitizeHTTPURL(attrValue(t.Attr, "href")); href != "" {
 					artworkURL = href
 				}
 				skipElement(dec)
@@ -238,19 +243,23 @@ func parseAtom(dec *xml.Decoder, fallbackURL string) (*ParsedFeed, error) {
 
 			switch {
 			case local == "entry":
-				if ep := parseAtomEntry(dec); ep != nil {
-					feed.Episodes = append(feed.Episodes, *ep)
+				if len(feed.Episodes) < maxEpisodesPerFeed {
+					if ep := parseAtomEntry(dec); ep != nil {
+						feed.Episodes = append(feed.Episodes, *ep)
+					}
+				} else {
+					skipElement(dec)
 				}
 			case local == "title" && feed.Title == "":
 				feed.Title = readText(dec)
 			case local == "subtitle" && feed.Description == "":
 				feed.Description = readText(dec)
 			case local == "logo" || local == "icon":
-				if u := readText(dec); u != "" && (local == "logo" || feed.ArtworkURL == "") {
+				if u := sanitizeHTTPURL(readText(dec)); u != "" && (local == "logo" || feed.ArtworkURL == "") {
 					feed.ArtworkURL = u
 				}
 			case local == "image" && isItunes:
-				if href := attrValue(t.Attr, "href"); href != "" {
+				if href := sanitizeHTTPURL(attrValue(t.Attr, "href")); href != "" {
 					feed.ArtworkURL = href
 				}
 				skipElement(dec)
@@ -260,7 +269,7 @@ func parseAtom(dec *xml.Decoder, fallbackURL string) (*ParsedFeed, error) {
 				}
 			case local == "link":
 				rel := strings.ToLower(attrValue(t.Attr, "rel"))
-				href := attrValue(t.Attr, "href")
+				href := sanitizeHTTPURL(attrValue(t.Attr, "href"))
 				if (rel == "" || rel == "alternate") && href != "" && feed.WebsiteURL == "" {
 					feed.WebsiteURL = href
 				}
@@ -319,13 +328,13 @@ func parseAtomEntry(dec *xml.Decoder) *db.Episode {
 			case local == "duration" && isItunes:
 				durationMs = ParseDurationMs(readText(dec))
 			case local == "image" && isItunes:
-				if href := attrValue(t.Attr, "href"); href != "" {
+				if href := sanitizeHTTPURL(attrValue(t.Attr, "href")); href != "" {
 					artworkURL = href
 				}
 				skipElement(dec)
 			case local == "link":
 				if strings.EqualFold(attrValue(t.Attr, "rel"), "enclosure") {
-					if href := attrValue(t.Attr, "href"); href != "" {
+					if href := sanitizeHTTPURL(attrValue(t.Attr, "href")); href != "" {
 						audioURL = href
 						if mt := attrValue(t.Attr, "type"); mt != "" {
 							mimeType = mt
@@ -432,6 +441,17 @@ func attrValue(attrs []xml.Attr, name string) string {
 		if strings.EqualFold(a.Name.Local, name) {
 			return strings.TrimSpace(a.Value)
 		}
+	}
+	return ""
+}
+
+const maxEpisodesPerFeed = 2000
+
+func sanitizeHTTPURL(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	lower := strings.ToLower(trimmed)
+	if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
+		return trimmed
 	}
 	return ""
 }

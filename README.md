@@ -86,19 +86,33 @@ services:
     image: ghcr.io/fraggelabs/podde-server:latest
     container_name: podde-server
     restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
+    pids_limit: 128
+    mem_limit: 256m
     ports:
       - "7633:7633"
     environment:
       - PODDE_PORT=7633
-      # Leave empty on first start to auto-generate a key (printed to logs & saved in /data/api-key.txt)
+      # Leave empty on first start to auto-generate a key in /data/api-key.txt (mode 0600).
+      # Retrieve it via: docker exec podde-server /usr/local/bin/podde-server -print-key
       - PODDE_API_KEY=your-secret-api-key
       - PODDE_SYNC_INTERVAL=30m
+      # Set to true only when running behind a trusted HTTPS reverse proxy (Caddy/Traefik/Nginx)
+      - PODDE_TRUST_PROXY=false
     volumes:
       - podde_data:/data
 
 volumes:
   podde_data:
 ```
+
+> **Note on volume permissions:** The hardened distroless image runs as non-root UID/GID `65532`. Fresh Docker named volumes work out of the box. If you use a host bind mount or upgrade from an older UID `1000` volume, either run `chown -R 65532:65532 <data-dir>` or set `user: "1000:1000"` in `docker-compose.yml`.
 
 1. Start the server (`docker compose up -d`) and open `http://<your-server>:7633` in any browser to use the built-in Web App (English & Swedish).
 2. In Podde on Android, open **Settings → Self-Hosted Sync**, toggle **Sync with Podde Server**, enter your server URL (`http://192.168.x.x:7633` or your HTTPS reverse-proxy URL) and `PODDE_API_KEY`, then tap **Sync Now**.

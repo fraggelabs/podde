@@ -214,10 +214,17 @@ function esc(str) {
     .replace(/"/g, '&quot;');
 }
 
+function safeArtUrl(raw) {
+  const s = String(raw || '').trim();
+  if (/^https?:\/\//i.test(s) || s.startsWith('/')) return s;
+  return '/icon.png';
+}
+
 function stripHtml(html) {
-  const tmp = document.createElement('div');
-  tmp.innerHTML = html || '';
-  return (tmp.textContent || tmp.innerText || '').trim();
+  if (!html) return '';
+  // Parse inside an inert DOMParser document so inline event handlers (<img onerror=...>) never execute
+  const doc = new DOMParser().parseFromString(String(html), 'text/html');
+  return (doc.body?.textContent || '').trim();
 }
 
 function showLogin() {
@@ -322,7 +329,7 @@ function createEpisodeCard(ep, { showPodcastTitle = true, showOlderAction = fals
   card.className = `episode-card${isPlayingNow ? ' playing' : ''}`;
   card.innerHTML = `
     <div class="episode-row">
-      <img class="ep-art" src="${esc(ep.artworkUrl || '/icon.png')}" alt="" loading="lazy" />
+      <img class="ep-art" src="${esc(safeArtUrl(ep.artworkUrl))}" alt="" loading="lazy" />
       <div class="ep-info">
         ${showPodcastTitle ? `<div class="ep-show">${esc(ep.podcastTitle)}</div>` : ''}
         <div class="ep-title">${esc(ep.title)}</div>
@@ -392,7 +399,7 @@ function renderQueue() {
     card.className = 'episode-card';
     card.innerHTML = `
       <div class="episode-row">
-        <img class="ep-art" src="${esc(ep.artworkUrl || '/icon.png')}" alt="" />
+        <img class="ep-art" src="${esc(safeArtUrl(ep.artworkUrl))}" alt="" />
         <div class="ep-info">
           <div class="ep-show">${esc(ep.podcastTitle)}</div>
           <div class="ep-title">${esc(ep.title)}</div>
@@ -437,7 +444,7 @@ function renderPodcasts() {
     card.className = 'podcast-card';
     card.innerHTML = `
       <div class="podcast-art-wrap">
-        <img src="${esc(p.artworkUrl || '/icon.png')}" alt="${esc(p.title)}" loading="lazy" />
+        <img src="${esc(safeArtUrl(p.artworkUrl))}" alt="${esc(p.title)}" loading="lazy" />
         ${p.unplayedCount > 0 ? `<span class="podcast-badge">${p.unplayedCount > 99 ? '99+' : p.unplayedCount}</span>` : ''}
       </div>
       <div class="podcast-title">${esc(p.title)}</div>
@@ -463,7 +470,7 @@ async function renderPodcastDetail(pod) {
 
   container.innerHTML = `
     <div class="detail-hero">
-      <img src="${esc(pod?.artworkUrl || '/icon.png')}" alt="" />
+      <img src="${esc(safeArtUrl(pod?.artworkUrl))}" alt="" />
       <div class="detail-hero-text">
         <h2>${esc(pod?.title || '')}</h2>
         <div class="muted">${esc(pod?.author || '')}</div>
@@ -511,7 +518,7 @@ function playEpisode(ep) {
   state.currentEpisode = ep;
   state.lastSyncedPosSec = -1;
   $('player-bar').classList.remove('hidden');
-  $('player-art').src = ep.artworkUrl || '/icon.png';
+  $('player-art').src = safeArtUrl(ep.artworkUrl);
   $('player-title').textContent = ep.title;
   $('player-show').textContent = ep.podcastTitle || '';
 
@@ -640,7 +647,7 @@ function openAddPodcastModal() {
           row.className = 'episode-card';
           row.innerHTML = `
             <div class="episode-row">
-              <img class="ep-art" src="${esc(item.artworkUrl || '/icon.png')}" alt="" />
+              <img class="ep-art" src="${esc(safeArtUrl(item.artworkUrl))}" alt="" />
               <div class="ep-info">
                 <div class="ep-title">${esc(item.title)}</div>
                 <div class="ep-meta">${esc(item.author)}</div>
@@ -675,7 +682,7 @@ async function openPodcastPreviewModal(item, isSub) {
       const eps = (preview.episodes || []).slice(0, 15);
       body.innerHTML = `
         <div class="detail-hero" style="margin-bottom:12px">
-          <img src="${esc(preview.artworkUrl || item.artworkUrl || '/icon.png')}" alt="" style="width:80px;height:80px;border-radius:16px;object-fit:cover" />
+          <img src="${esc(safeArtUrl(preview.artworkUrl || item.artworkUrl))}" alt="" style="width:80px;height:80px;border-radius:16px;object-fit:cover" />
           <div class="detail-hero-text">
             <h3 style="margin:0 0 4px">${esc(preview.title || item.title)}</h3>
             <div class="muted">${esc(preview.author || item.author)}</div>

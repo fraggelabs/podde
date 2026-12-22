@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Allow self-hosted homelab HTTP on LAN/VPN and user-installed CA certs for private TLS -->
+    <!-- Cleartext HTTP permitted in XML solely for private LAN homelab IPs and legacy HTTP RSS feeds.
+         PoddeSyncClient enforces strict HTTPS in code for all public sync hosts and disables SSL-downgrade redirects.
+         Only system CA trust anchors are trusted (no blanket user CA trust). -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </base-config>
 </network-security-config>

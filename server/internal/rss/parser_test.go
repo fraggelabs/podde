@@ -103,3 +103,43 @@ func TestOPMLRoundTripAndDeduplication(t *testing.T) {
 		t.Fatalf("unexpected round-trip entries: %+v", entries)
 	}
 }
+
+func TestParseFeed_RejectsNonHTTPURIsAndDisallowsEntities(t *testing.T) {
+	raw := `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE rss [<!ENTITY xxe "EXPANDED_SECRET">]>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>Security &xxe; Cast</title>
+    <link>javascript:alert(1)</link>
+    <itunes:image href="file:///etc/passwd" />
+    <item>
+      <guid>bad-1</guid>
+      <title>Local File Enclosure</title>
+      <enclosure url="file:///etc/passwd" type="audio/mpeg" />
+    </item>
+    <item>
+      <guid>good-1</guid>
+      <title>Valid Episode</title>
+      <itunes:image href="javascript:alert(1)" />
+      <enclosure url="https://cdn.podde.example/ok.mp3" type="audio/mpeg" />
+    </item>
+  </channel>
+</rss>`
+
+	feed, err := ParseFeed(strings.NewReader(raw), "https://fallback")
+	if err != nil {
+		t.Fatalf("ParseFeed failed: %v", err)
+	}
+	if strings.Contains(feed.Title, "EXPANDED_SECRET") {
+		t.Fatalf("XML entity was unexpectedly expanded in title: %q", feed.Title)
+	}
+	if feed.WebsiteURL != "" || feed.ArtworkURL != "" {
+		t.Fatalf("expected unsafe website/artwork URLs to be stripped, got website=%q art=%q", feed.WebsiteURL, feed.ArtworkURL)
+	}
+	if len(feed.Episodes) != 1 || feed.Episodes[0].GUID != "good-1" {
+		t.Fatalf("expected file:// enclosure to be skipped, got %+v", feed.Episodes)
+	}
+	if feed.Episodes[0].ArtworkURL != "" {
+		t.Fatalf("expected javascript: episode artwork to be stripped, got %q", feed.Episodes[0].ArtworkURL)
+	}
+}

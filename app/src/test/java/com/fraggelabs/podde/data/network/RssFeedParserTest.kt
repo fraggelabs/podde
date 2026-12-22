@@ -123,4 +123,41 @@ class RssFeedParserTest {
         assertEquals(0L, RssFeedParser.parseDurationToMs("invalid"))
         assertEquals(0L, RssFeedParser.parseDurationToMs(""))
     }
+
+    @Test
+    fun parseRssFeed_rejectsNonHttpEnclosuresAndUnsafeArtworkSchemes() {
+        val maliciousXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+              <channel>
+                <title>Security Feed</title>
+                <link>javascript:alert(1)</link>
+                <itunes:image href="file:///data/data/com.fraggelabs.podde/databases/podde.db" />
+                <item>
+                  <guid>file-uri-ep</guid>
+                  <title>Local File Injection</title>
+                  <enclosure url="file:///etc/passwd" type="audio/mpeg" />
+                </item>
+                <item>
+                  <guid>content-uri-ep</guid>
+                  <title>Content Provider Injection</title>
+                  <enclosure url="content://contacts/people" type="audio/mpeg" />
+                </item>
+                <item>
+                  <guid>valid-ep</guid>
+                  <title>Safe Episode</title>
+                  <itunes:image href="javascript:alert(1)" />
+                  <enclosure url="https://cdn.example.com/safe.mp3" type="audio/mpeg" />
+                </item>
+              </channel>
+            </rss>
+        """.trimIndent()
+
+        val feed = parser.parse(maliciousXml.byteInputStream())
+        assertEquals("", feed.websiteUrl)
+        assertEquals("", feed.artworkUrl)
+        assertEquals(1, feed.episodes.size)
+        assertEquals("valid-ep", feed.episodes.single().guid)
+        assertEquals(null, feed.episodes.single().artworkUrl)
+    }
 }

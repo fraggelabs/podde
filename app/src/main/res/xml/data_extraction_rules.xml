@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Exclude DataStore (contains optional sync credentials) and downloaded audio files -->
+        <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="episodes/" />
+    </cloud-backup>
+    <device-transfer>
+        <!-- Keystore-encrypted sync credentials are hardware-bound and non-transferable -->
+        <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="episodes/" />
+    </device-transfer>
+</data-extraction-rules>

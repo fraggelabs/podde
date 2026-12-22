@@ -105,7 +105,32 @@ class PoddePlaybackService : MediaLibraryService() {
         mediaLibrarySession = MediaLibrarySession.Builder(
             this,
             poddePlayer,
-            object : MediaLibrarySession.Callback {}
+            object : MediaLibrarySession.Callback {
+                override fun onConnect(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo
+                ): MediaSession.ConnectionResult {
+                    // Podde's own UI controller gets full player & library commands
+                    if (controller.packageName == packageName) {
+                        return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                            .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS)
+                            .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+                            .build()
+                    }
+                    // External controllers (SystemUI lock screen, Bluetooth/headsets, Android Auto)
+                    // keep full transport controls (play/pause/seek/skip/speed) but cannot inject arbitrary media URIs.
+                    val safePlayerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+                        .buildUpon()
+                        .remove(Player.COMMAND_SET_MEDIA_ITEM)
+                        .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+                        .remove(Player.COMMAND_SET_PLAYLIST_METADATA)
+                        .build()
+                    return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                        .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS)
+                        .setAvailablePlayerCommands(safePlayerCommands)
+                        .build()
+                }
+            }
         )
             .setSessionActivity(sessionActivityIntent)
             .build()

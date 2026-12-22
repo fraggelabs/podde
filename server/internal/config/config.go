@@ -17,11 +17,14 @@ const (
 )
 
 type Config struct {
-	Port            int
-	DataDir         string
-	APIKey          string
-	APIKeyGenerated bool
-	SyncInterval    time.Duration
+	Port              int
+	DataDir           string
+	APIKey            string
+	APIKeyGenerated   bool
+	APIKeyPath        string
+	SyncInterval      time.Duration
+	TrustProxy        bool
+	AllowPrivateFeeds bool
 }
 
 func Load() (Config, error) {
@@ -52,9 +55,9 @@ func Load() (Config, error) {
 	}
 
 	apiKey := strings.TrimSpace(os.Getenv("PODDE_API_KEY"))
+	keyPath := filepath.Join(dataDir, "api-key.txt")
 	generated := false
 	if apiKey == "" {
-		keyPath := filepath.Join(dataDir, "api-key.txt")
 		existing, err := os.ReadFile(keyPath)
 		if err == nil && strings.TrimSpace(string(existing)) != "" {
 			apiKey = strings.TrimSpace(string(existing))
@@ -72,12 +75,20 @@ func Load() (Config, error) {
 	}
 
 	return Config{
-		Port:            port,
-		DataDir:         dataDir,
-		APIKey:          apiKey,
-		APIKeyGenerated: generated,
-		SyncInterval:    syncInterval,
+		Port:              port,
+		DataDir:           dataDir,
+		APIKey:            apiKey,
+		APIKeyGenerated:   generated,
+		APIKeyPath:        keyPath,
+		SyncInterval:      syncInterval,
+		TrustProxy:        parseBoolEnv("PODDE_TRUST_PROXY"),
+		AllowPrivateFeeds: parseBoolEnv("PODDE_ALLOW_PRIVATE_FEEDS"),
 	}, nil
+}
+
+func parseBoolEnv(name string) bool {
+	v := strings.TrimSpace(strings.ToLower(os.Getenv(name)))
+	return v == "1" || v == "true" || v == "yes"
 }
 
 func generateAPIKey() (string, error) {

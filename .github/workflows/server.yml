@@ -38,6 +38,9 @@ jobs:
       - name: Run unit tests
         run: go test -race -v ./...
 
+      - name: Scan Go dependencies with govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
   docker:
     needs: test
     runs-on: ubuntu-latest

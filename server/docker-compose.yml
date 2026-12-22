@@ -1,18 +1,35 @@
 services:
   podde:
     image: ghcr.io/fraggelabs/podde-server:latest
+    # Pin to a specific release tag in production, e.g. ghcr.io/fraggelabs/podde-server:0.3.1
     # Uncomment to build locally instead of pulling from GHCR:
     # build: .
     container_name: podde-server
     restart: unless-stopped
+    # Runs as distroless nonroot (UID/GID 65532).
+    # If upgrading from an older Alpine volume (UID 1000) or using a host bind mount,
+    # either `chown -R 65532:65532 ./podde-data` OR uncomment the line below to match your host UID/GID:
+    # user: "1000:1000"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
+    pids_limit: 128
+    mem_limit: 256m
     ports:
       - "7633:7633"
     environment:
       - PODDE_PORT=7633
-      # Leave empty on first start to auto-generate a key (logged & saved in /data/api-key.txt),
-      # or set your own strong key:
+      # Leave empty on first start to auto-generate a strong key in /data/api-key.txt (mode 0600).
+      # Retrieve an auto-generated key securely with:
+      #   docker exec podde-server /usr/local/bin/podde-server -print-key
       - PODDE_API_KEY=${PODDE_API_KEY:-}
       - PODDE_SYNC_INTERVAL=30m
+      # Set to true ONLY when running behind a trusted HTTPS reverse proxy (Caddy/Traefik/Nginx)
+      - PODDE_TRUST_PROXY=${PODDE_TRUST_PROXY:-false}
     volumes:
       - podde_data:/data
 

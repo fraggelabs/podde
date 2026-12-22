@@ -17,11 +17,19 @@ object MediaItemMapper {
 
         val mediaUri: Uri = if (localFile != null) {
             Uri.fromFile(localFile)
-        } else {
+        } else if (episode.audioUrl.startsWith("http://", ignoreCase = true) ||
+            episode.audioUrl.startsWith("https://", ignoreCase = true)
+        ) {
             episode.audioUrl.toUri()
+        } else {
+            Uri.EMPTY
         }
 
-        val artworkUri = effectiveArtworkUrl.takeIf { it.isNotBlank() }?.toUri()
+        val artworkUri = effectiveArtworkUrl
+            .takeIf {
+                it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+            }
+            ?.toUri()
         val metadata = MediaMetadata.Builder()
             .setTitle(episode.title)
             .setArtist(podcastTitle)

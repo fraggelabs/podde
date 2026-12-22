@@ -49,7 +49,8 @@ object ShowNotesFormatter {
             .replace(Regex("</li>", RegexOption.IGNORE_CASE), "")
             .replace(Regex("</(div|h[1-6]|ul|ol|blockquote)>", RegexOption.IGNORE_CASE), "\n\n")
 
-        // Replace HTML anchors with placeholder tokens so we can track exact ranges after tag stripping
+        // Replace HTML anchors with a per-parse sentinel token so literal text like @@LINK_999@@ never collides or crashes
+        val sentinelPrefix = "@@PODDE_ANCHOR_${System.nanoTime().toString(36)}_"
         val anchorEntries = mutableListOf<Pair<String, String>>() // label to url
         working = anchorRegex.replace(working) { match ->
             val url = decodeEntities(match.groupValues[1].trim())
@@ -57,7 +58,7 @@ object ShowNotesFormatter {
                 .ifBlank { url }
             val index = anchorEntries.size
             anchorEntries += label to url
-            "@@LINK_${index}@@"
+            "${sentinelPrefix}${index}@@"
         }
 
         // Strip remaining tags & decode HTML entities
@@ -67,20 +68,25 @@ object ShowNotesFormatter {
             .replace(Regex("\\n{3,}"), "\n\n")
             .trim()
 
-        // Re-expand anchor tokens while recording their character ranges
+        // Re-expand anchor tokens while recording their character ranges safely
         val links = mutableListOf<Pair<IntRange, String>>()
         val out = StringBuilder()
-        val tokenRegex = Regex("@@LINK_(\\d+)@@")
+        val tokenRegex = Regex("${Regex.escape(sentinelPrefix)}(\\d+)@@")
         var cursor = 0
         for (match in tokenRegex.findAll(working)) {
             out.append(working, cursor, match.range.first)
-            val idx = match.groupValues[1].toInt()
-            val (label, url) = anchorEntries[idx]
-            val start = out.length
-            out.append(label)
-            val end = out.length
-            if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
-                links += (start until end) to url
+            val idx = match.groupValues[1].toIntOrNull()
+            val entry = if (idx != null) anchorEntries.getOrNull(idx) else null
+            if (entry != null) {
+                val (label, url) = entry
+                val start = out.length
+                out.append(label)
+                val end = out.length
+                if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
+                    links += (start until end) to url
+                }
+            } else {
+                out.append(match.value)
             }
             cursor = match.range.last + 1
         }

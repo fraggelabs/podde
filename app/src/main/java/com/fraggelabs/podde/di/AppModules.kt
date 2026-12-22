@@ -22,7 +22,12 @@ import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class SyncHttpClient
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -96,6 +101,34 @@ object NetworkModule {
             json(json, contentType = ContentType.Application.Json)
             // iTunes Search API returns text/javascript for JSON responses
             json(json, contentType = ContentType.Text.JavaScript)
+        }
+    }
+
+    /**
+     * Dedicated HttpClient for optional Self-Hosted Sync:
+     * disables automatic HTTP/SSL redirects so Authorization: Bearer is never leaked
+     * via HTTPS -> HTTP downgrade or unexpected cross-host redirects.
+     */
+    @Provides
+    @Singleton
+    @SyncHttpClient
+    fun provideSyncKtorHttpClient(
+        okHttpClient: OkHttpClient,
+        json: Json
+    ): HttpClient {
+        val noRedirectOkHttp = okHttpClient.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .cache(null)
+            .build()
+        return HttpClient(OkHttp) {
+            followRedirects = false
+            engine {
+                preconfigured = noRedirectOkHttp
+            }
+            install(ContentNegotiation) {
+                json(json, contentType = ContentType.Application.Json)
+            }
         }
     }
 }

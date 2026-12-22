@@ -40,6 +40,7 @@ class RssFeedParser @Inject constructor() {
     fun parse(inputStream: InputStream, fallbackFeedUrl: String = ""): ParsedPodcastFeed {
         val parser = Xml.newPullParser().apply {
             setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+            runCatching { setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false) }
             setInput(inputStream, null)
         }
 
@@ -81,7 +82,11 @@ class RssFeedParser @Inject constructor() {
                     } else if (inChannel) {
                         when {
                             localName == "item" -> {
-                                parseRssItem(parser)?.let { episodes += it }
+                                if (episodes.size < MAX_EPISODES_PER_FEED) {
+                                    parseRssItem(parser)?.let { episodes += it }
+                                } else {
+                                    skipTag(parser)
+                                }
                             }
                             localName == "title" && prefix.isEmpty() && channelTitle.isBlank() -> {
                                 channelTitle = readTextSafe(parser)
@@ -102,15 +107,15 @@ class RssFeedParser @Inject constructor() {
                                 channelDescription = readTextSafe(parser)
                             }
                             localName == "link" && prefix.isEmpty() && channelWebsite.isBlank() -> {
-                                channelWebsite = readTextSafe(parser)
+                                channelWebsite = sanitizeHttpUrl(readTextSafe(parser))
                             }
                             localName == "image" && prefix == "itunes" -> {
-                                val href = parser.getAttributeValue(null, "href")?.trim().orEmpty()
+                                val href = sanitizeHttpUrl(parser.getAttributeValue(null, "href").orEmpty())
                                 if (href.isNotBlank()) channelArtwork = href
                                 skipTag(parser)
                             }
                             localName == "image" && prefix.isEmpty() -> {
-                                val url = readNestedImageUrl(parser)
+                                val url = sanitizeHttpUrl(readNestedImageUrl(parser))
                                 if (channelArtwork.isBlank() && url.isNotBlank()) {
                                     channelArtwork = url
                                 }
@@ -176,7 +181,7 @@ class RssFeedParser @Inject constructor() {
                             itunesSummary = readTextSafe(parser)
                         }
                         localName == "enclosure" -> {
-                            val url = parser.getAttributeValue(null, "url")?.trim().orEmpty()
+                            val url = sanitizeHttpUrl(parser.getAttributeValue(null, "url").orEmpty())
                             val type = parser.getAttributeValue(null, "type")?.trim().orEmpty()
                             val length = parser.getAttributeValue(null, "length")?.trim()?.toLongOrNull() ?: 0L
                             if (url.isNotBlank() && (audioUrl.isBlank() || type.startsWith("audio/", ignoreCase = true))) {
@@ -187,7 +192,7 @@ class RssFeedParser @Inject constructor() {
                             skipTag(parser)
                         }
                         localName == "content" && prefix == "media" -> {
-                            val url = parser.getAttributeValue(null, "url")?.trim().orEmpty()
+                            val url = sanitizeHttpUrl(parser.getAttributeValue(null, "url").orEmpty())
                             val type = parser.getAttributeValue(null, "type")?.trim().orEmpty()
                             val medium = parser.getAttributeValue(null, "medium")?.trim().orEmpty()
                             val fileSize = parser.getAttributeValue(null, "fileSize")?.trim()?.toLongOrNull() ?: 0L
@@ -203,8 +208,8 @@ class RssFeedParser @Inject constructor() {
                             skipTag(parser)
                         }
                         localName == "image" && prefix == "itunes" -> {
-                            val href = parser.getAttributeValue(null, "href")?.trim()
-                            if (!href.isNullOrBlank()) artworkUrl = href
+                            val href = sanitizeHttpUrl(parser.getAttributeValue(null, "href").orEmpty())
+                            if (href.isNotBlank()) artworkUrl = href
                             skipTag(parser)
                         }
                         localName == "pubdate" -> {
@@ -258,17 +263,23 @@ class RssFeedParser @Inject constructor() {
                     val prefix = parser.prefix?.lowercase(Locale.US).orEmpty()
 
                     when {
-                        localName == "entry" -> parseAtomEntry(parser)?.let { episodes += it }
+                        localName == "entry" -> {
+                            if (episodes.size < MAX_EPISODES_PER_FEED) {
+                                parseAtomEntry(parser)?.let { episodes += it }
+                            } else {
+                                skipTag(parser)
+                            }
+                        }
                         localName == "title" && feedTitle.isBlank() -> feedTitle = readTextSafe(parser)
                         localName == "subtitle" && feedDescription.isBlank() -> feedDescription = readTextSafe(parser)
                         localName == "logo" || localName == "icon" -> {
-                            val text = readTextSafe(parser)
+                            val text = sanitizeHttpUrl(readTextSafe(parser))
                             if (text.isNotBlank() && (localName == "logo" || feedArtwork.isBlank())) {
                                 feedArtwork = text
                             }
                         }
                         localName == "image" && prefix == "itunes" -> {
-                            val href = parser.getAttributeValue(null, "href")?.trim().orEmpty()
+                            val href = sanitizeHttpUrl(parser.getAttributeValue(null, "href").orEmpty())
                             if (href.isNotBlank()) feedArtwork = href
                             skipTag(parser)
                         }
@@ -278,7 +289,7 @@ class RssFeedParser @Inject constructor() {
                         }
                         localName == "link" -> {
                             val rel = parser.getAttributeValue(null, "rel")?.lowercase(Locale.US) ?: "alternate"
-                            val href = parser.getAttributeValue(null, "href")?.trim().orEmpty()
+                            val href = sanitizeHttpUrl(parser.getAttributeValue(null, "href").orEmpty())
                             if (rel == "alternate" && href.isNotBlank() && feedWebsite.isBlank()) {
                                 feedWebsite = href
                             }
@@ -332,13 +343,13 @@ class RssFeedParser @Inject constructor() {
                         localName == "updated" && publishedAt == 0L -> publishedAt = parseDateToEpochMs(readTextSafe(parser))
                         localName == "duration" && prefix == "itunes" -> durationMs = parseDurationToMs(readTextSafe(parser))
                         localName == "image" && prefix == "itunes" -> {
-                            val href = parser.getAttributeValue(null, "href")?.trim()
-                            if (!href.isNullOrBlank()) artworkUrl = href
+                            val href = sanitizeHttpUrl(parser.getAttributeValue(null, "href").orEmpty())
+                            if (href.isNotBlank()) artworkUrl = href
                             skipTag(parser)
                         }
                         localName == "link" -> {
                             val rel = parser.getAttributeValue(null, "rel")?.lowercase(Locale.US).orEmpty()
-                            val href = parser.getAttributeValue(null, "href")?.trim().orEmpty()
+                            val href = sanitizeHttpUrl(parser.getAttributeValue(null, "href").orEmpty())
                             val type = parser.getAttributeValue(null, "type")?.trim().orEmpty()
                             val length = parser.getAttributeValue(null, "length")?.trim()?.toLongOrNull() ?: 0L
                             if (rel == "enclosure" && href.isNotBlank()) {
@@ -436,6 +447,17 @@ class RssFeedParser @Inject constructor() {
         }
     }
 
+    private fun sanitizeHttpUrl(raw: String): String {
+        val trimmed = raw.trim()
+        return if (trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            trimmed
+        } else {
+            ""
+        }
+    }
+
     private fun String.looksLikeAudioUrl(): Boolean {
         val clean = substringBefore('?').lowercase(Locale.US)
         return clean.endsWith(".mp3") || clean.endsWith(".m4a") ||
@@ -443,6 +465,7 @@ class RssFeedParser @Inject constructor() {
     }
 
     companion object {
+        private const val MAX_EPISODES_PER_FEED = 2000
         private val RFC_2822_FLEXIBLE: DateTimeFormatter = DateTimeFormatterBuilder()
             .parseCaseInsensitive()
             .optionalStart()

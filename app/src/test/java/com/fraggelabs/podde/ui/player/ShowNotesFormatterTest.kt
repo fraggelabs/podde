@@ -35,4 +35,19 @@ class ShowNotesFormatterTest {
         assertEquals(((12 * 60) + 34) * 1_000L, parsed.timestamps[1].positionMs)
         assertEquals(((1 * 3600) + (5 * 60) + 30) * 1_000L, parsed.timestamps[2].positionMs)
     }
+
+    @Test
+    fun parse_ignoresLiteralSentinelTokensAndUnsafeAnchorSchemesWithoutCrashing() {
+        val hostile = """
+            <p>Watch out for @@LINK_999@@ and @@LINK_999999999999@@!</p>
+            <a href="javascript:alert(1)">Evil Link</a>
+            <a href="intent://scan/#Intent;end">Intent Link</a>
+            <a href="https://safe.example.com">Safe Link</a>
+        """.trimIndent()
+
+        val parsed = ShowNotesFormatter.parse(hostile)
+        assertTrue(parsed.plainText.contains("@@LINK_999@@"))
+        assertEquals(1, parsed.links.size)
+        assertEquals("https://safe.example.com", parsed.links.single().second)
+    }
 }
