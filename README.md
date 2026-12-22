@@ -13,7 +13,16 @@
   <img src="https://img.shields.io/badge/100%25-FOSS-2ea44f.svg" alt="100% FOSS" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg?logo=android&logoColor=white" alt="Android 8.0+" />
   <a href="https://github.com/fraggelabs/podde/releases"><img src="https://img.shields.io/github/v/release/fraggelabs/podde?label=Release" alt="Latest Release" /></a>
-  <a href="https://obtainium.imranr.dev/"><img src="https://img.shields.io/badge/Install%20with-Obtainium-6B4EFF.svg" alt="Install with Obtainium" /></a>
+</p>
+
+<p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.fraggelabs.podde%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ffraggelabs%2Fpodde%22%2C%22author%22%3A%22fraggelabs%22%2C%22name%22%3A%22Podde%22%7D">
+    <img src="assets/badges/install-obtainium.svg" alt="Install with Obtainium" height="64" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://github.com/fraggelabs/podde/releases/latest">
+    <img src="assets/badges/download-apk.svg" alt="Download APK from GitHub Releases" height="64" />
+  </a>
 </p>
 
 ---
@@ -52,19 +61,24 @@
 
 ---
 
-## Install via Obtainium
+## Download & Install
+
+<p>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.fraggelabs.podde%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ffraggelabs%2Fpodde%22%2C%22author%22%3A%22fraggelabs%22%2C%22name%22%3A%22Podde%22%7D">
+    <img src="assets/badges/install-obtainium.svg" alt="Install with Obtainium" height="60" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://github.com/fraggelabs/podde/releases/latest">
+    <img src="assets/badges/download-apk.svg" alt="Download APK from GitHub Releases" height="60" />
+  </a>
+</p>
 
 Podde is designed to be installed and kept up-to-date directly from GitHub Releases using **[Obtainium](https://github.com/ImranR98/Obtainium)**:
 
-1. Open **Obtainium** on your Android device.
-2. Tap **Add App**.
-3. Enter the repository URL:
-   ```text
-   https://github.com/fraggelabs/podde
-   ```
-4. Tap **Add** — Obtainium automatically detects the signed `podde-v*.apk` attached to each GitHub Release and notifies you of updates.
+1. Tap **Install with Obtainium** above on your Android device (or open Obtainium → **Add App** and enter `https://github.com/fraggelabs/podde`).
+2. Obtainium automatically tracks the signed `podde-v*.apk` attached to each GitHub Release and keeps Podde updated.
 
-> You can also download the latest APK directly from the [Releases](https://github.com/fraggelabs/podde/releases) page.
+Prefer a manual install? Tap **Download APK** above to grab the latest signed APK directly from [GitHub Releases](https://github.com/fraggelabs/podde/releases/latest).
 
 ---
 
