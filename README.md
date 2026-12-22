@@ -16,13 +16,8 @@
 </p>
 
 <p align="center">
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.fraggelabs.podde%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ffraggelabs%2Fpodde%22%2C%22author%22%3A%22fraggelabs%22%2C%22name%22%3A%22Podde%22%7D">
-    <img src="assets/badges/install-obtainium.svg" alt="Install with Obtainium" height="64" />
-  </a>
-  &nbsp;&nbsp;
-  <a href="https://github.com/fraggelabs/podde/releases/latest">
-    <img src="assets/badges/download-apk.svg" alt="Download APK from GitHub Releases" height="64" />
-  </a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.fraggelabs.podde%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ffraggelabs%2Fpodde%22%2C%22author%22%3A%22fraggelabs%22%2C%22name%22%3A%22Podde%22%7D"><img src="assets/badges/install-obtainium.svg" alt="Install with Obtainium" width="228" /></a>
+  <a href="https://github.com/fraggelabs/podde/releases/latest"><img src="assets/badges/download-apk.svg" alt="Download APK from GitHub Releases" width="228" /></a>
 </p>
 
 ---
@@ -63,14 +58,9 @@
 
 ## Download & Install
 
-<p>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.fraggelabs.podde%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ffraggelabs%2Fpodde%22%2C%22author%22%3A%22fraggelabs%22%2C%22name%22%3A%22Podde%22%7D">
-    <img src="assets/badges/install-obtainium.svg" alt="Install with Obtainium" height="60" />
-  </a>
-  &nbsp;&nbsp;
-  <a href="https://github.com/fraggelabs/podde/releases/latest">
-    <img src="assets/badges/download-apk.svg" alt="Download APK from GitHub Releases" height="60" />
-  </a>
+<p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.fraggelabs.podde%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ffraggelabs%2Fpodde%22%2C%22author%22%3A%22fraggelabs%22%2C%22name%22%3A%22Podde%22%7D"><img src="assets/badges/install-obtainium.svg" alt="Install with Obtainium" width="228" /></a>
+  <a href="https://github.com/fraggelabs/podde/releases/latest"><img src="assets/badges/download-apk.svg" alt="Download APK from GitHub Releases" width="228" /></a>
 </p>
 
 Podde is designed to be installed and kept up-to-date directly from GitHub Releases using **[Obtainium](https://github.com/ImranR98/Obtainium)**:
