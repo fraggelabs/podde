@@ -11,9 +11,11 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.fraggelabs.podde.core.database.dao.EpisodeDao
 import com.fraggelabs.podde.core.database.entity.DownloadStatus
+import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
 import com.fraggelabs.podde.data.storage.DownloadProgressStore
 import com.fraggelabs.podde.data.storage.EpisodeFileManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,7 +25,8 @@ class WorkScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val episodeDao: EpisodeDao,
     private val fileManager: EpisodeFileManager,
-    private val progressStore: DownloadProgressStore
+    private val progressStore: DownloadProgressStore,
+    private val preferencesDataStore: UserPreferencesDataStore
 ) {
     private val workManager: WorkManager
         get() = WorkManager.getInstance(context)
@@ -147,6 +150,53 @@ class WorkScheduler @Inject constructor(
         episodeDao.resetAllDownloadStates()
     }
 
+    /**
+     * Enables or disables periodic background sync with the user's self-hosted Podde Server.
+     * When disabled (the default), cancels all pending sync work so Podde remains 100% offline.
+     */
+    fun updatePeriodicServerSync(enabled: Boolean) {
+        if (!enabled) {
+            workManager.cancelUniqueWork(UNIQUE_PERIODIC_SERVER_SYNC)
+            workManager.cancelUniqueWork(UNIQUE_ONE_TIME_SERVER_SYNC)
+            return
+        }
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = PeriodicWorkRequestBuilder<SyncWorker>(30, TimeUnit.MINUTES)
+            .setConstraints(constraints)
+            .build()
+        workManager.enqueueUniquePeriodicWork(
+            UNIQUE_PERIODIC_SERVER_SYNC,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request
+        )
+    }
+
+    /**
+     * Schedules a debounced one-shot server sync ONLY if the user has opted into Self-Hosted Sync.
+     */
+    suspend fun enqueueSyncIfEnabled(delaySeconds: Long = 5L) {
+        val settings = preferencesDataStore.settings.first()
+        if (!settings.syncEnabled || settings.syncServerUrl.isBlank() || settings.syncApiKey.isBlank()) {
+            return
+        }
+        val builder = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+            )
+        if (delaySeconds > 0L) {
+            builder.setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+        }
+        workManager.enqueueUniqueWork(
+            UNIQUE_ONE_TIME_SERVER_SYNC,
+            ExistingWorkPolicy.REPLACE,
+            builder.build()
+        )
+    }
+
     private fun autoDownloadConstraints(wifiOnly: Boolean): Constraints =
         Constraints.Builder()
             .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
@@ -160,5 +210,7 @@ class WorkScheduler @Inject constructor(
         const val UNIQUE_AUTO_DOWNLOAD_CHAIN = "podde_auto_download_chain"
         const val UNIQUE_IMMEDIATE_CLEANUP = "podde_storage_cleanup_immediate"
         const val UNIQUE_DELAYED_CLEANUP = "podde_storage_cleanup_delayed"
+        const val UNIQUE_PERIODIC_SERVER_SYNC = "podde_periodic_server_sync"
+        const val UNIQUE_ONE_TIME_SERVER_SYNC = "podde_one_time_server_sync"
     }
 }

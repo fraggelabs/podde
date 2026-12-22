@@ -51,3 +51,19 @@ data class DownloadedEpisodeRecord(
     val localFilePath: String?,
     val keepLatestOverride: Int?
 )
+
+data class SyncEpisodeStateRow(
+    val feedUrl: String,
+    val guid: String,
+    val playbackPositionMs: Long,
+    val isCompleted: Boolean,
+    val completedAt: Long?,
+    val isArchived: Boolean,
+    val lastPlayedAt: Long?,
+    val updatedAt: Long
+)
+
+data class SyncQueueEntryRow(
+    val feedUrl: String,
+    val guid: String
+)

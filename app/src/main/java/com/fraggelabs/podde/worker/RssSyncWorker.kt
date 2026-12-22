@@ -28,6 +28,9 @@ class RssSyncWorker @AssistedInject constructor(
             } else {
                 workScheduler.enqueueStorageCleanup()
             }
+            if (settings.syncEnabled) {
+                workScheduler.enqueueSyncIfEnabled(delaySeconds = 0L)
+            }
             Result.success()
         } catch (_: Exception) {
             if (runAttemptCount < 2) Result.retry() else Result.failure()

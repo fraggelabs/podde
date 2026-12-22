@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#111328" />
+  <title>Podde</title>
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Auth Gate -->
+  <div id="login-view" class="login-screen hidden">
+    <div class="login-card">
+      <img src="/icon.png" alt="Podde" class="login-logo" />
+      <h1>Podde</h1>
+      <p class="muted" data-i18n="loginSubtitle">Sign in with your self-hosted API key to sync &amp; listen.</p>
+      <form id="login-form">
+        <input id="login-key" type="password" autocomplete="current-password" required
+               data-i18n-placeholder="apiKeyPlaceholder" placeholder="PODDE_API_KEY" />
+        <button type="submit" class="btn btn-primary btn-block" data-i18n="signIn">Sign In</button>
+      </form>
+      <p id="login-error" class="error-text hidden"></p>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/icon.png" alt="Podde" class="brand-icon" />
+        <span class="brand-name">Podde</span>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-tab="listen">
+          <span class="nav-icon">◎</span>
+          <span data-i18n="navListen">Listen</span>
+        </button>
+        <button class="nav-item" data-tab="queue">
+          <span class="nav-icon">☰</span>
+          <span data-i18n="navQueue">Up Next</span>
+        </button>
+        <button class="nav-item" data-tab="podcasts">
+          <span class="nav-icon">◉</span>
+          <span data-i18n="navPodcasts">Podcasts</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="btn-add-podcast" class="btn btn-tonal btn-block" data-i18n="addPodcast">+ Add Podcast</button>
+        <button id="btn-open-settings" class="btn btn-ghost btn-block" data-i18n="settings">Settings</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-back" class="icon-btn hidden" aria-label="Back">←</button>
+          <h1 id="page-title">Listen</h1>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-refresh" class="icon-btn" title="Refresh feeds">↻</button>
+          <button id="btn-mobile-add" class="icon-btn mobile-only" title="Add podcast">+</button>
+          <button id="btn-mobile-settings" class="icon-btn mobile-only" title="Settings">⚙</button>
+        </div>
+      </header>
+
+      <div id="view-container" class="view-container"></div>
+    </main>
+
+    <!-- Persistent Bottom Audio Player -->
+    <footer id="player-bar" class="player-bar hidden">
+      <audio id="audio-el" preload="metadata"></audio>
+      <div class="player-track">
+        <img id="player-art" class="player-art" src="/icon.png" alt="" />
+        <div class="player-meta">
+          <div id="player-title" class="player-title"></div>
+          <div id="player-show" class="player-show"></div>
+        </div>
+      </div>
+
+      <div class="player-center">
+        <div class="player-controls">
+          <button id="btn-skip-back" class="icon-btn" title="-15s">↺ 15s</button>
+          <button id="btn-play-pause" class="btn-play-main" aria-label="Play / Pause">▶</button>
+          <button id="btn-skip-fwd" class="icon-btn" title="+30s">30s ↻</button>
+        </div>
+        <div class="player-seek-row">
+          <span id="player-time" class="time-label">0:00</span>
+          <input id="player-seek" type="range" min="0" max="1000" value="0" class="seek-slider" />
+          <span id="player-remaining" class="time-label">-0:00</span>
+        </div>
+      </div>
+
+      <div class="player-right">
+        <button id="btn-speed" class="pill-btn">1.0x</button>
+        <button id="btn-notes" class="pill-btn" data-i18n="notes">Notes</button>
+      </div>
+    </footer>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-nav">
+      <button class="mobile-nav-item active" data-tab="listen">
+        <span>◎</span><small data-i18n="navListen">Listen</small>
+      </button>
+      <button class="mobile-nav-item" data-tab="queue">
+        <span>☰</span><small data-i18n="navQueue">Up Next</small>
+      </button>
+      <button class="mobile-nav-item" data-tab="podcasts">
+        <span>◉</span><small data-i18n="navPodcasts">Podcasts</small>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Reusable Modal Backdrop -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title"></h2>
+        <button id="modal-close" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

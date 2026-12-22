@@ -200,7 +200,7 @@ class PoddePlaybackService : MediaLibraryService() {
                 startProgressLoop()
             } else {
                 stopProgressLoop()
-                persistCurrentProgress(checkCompletion = true)
+                persistCurrentProgress(checkCompletion = true, triggerSync = true)
             }
         }
 
@@ -252,7 +252,7 @@ class PoddePlaybackService : MediaLibraryService() {
         progressSyncJob = null
     }
 
-    private fun persistCurrentProgress(checkCompletion: Boolean) {
+    private fun persistCurrentProgress(checkCompletion: Boolean, triggerSync: Boolean = false) {
         val episodeId = exoPlayer.currentMediaItem?.mediaId?.toLongOrNull() ?: return
         val positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
         val durationMs = exoPlayer.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
@@ -260,11 +260,16 @@ class PoddePlaybackService : MediaLibraryService() {
         if (checkCompletion && durationMs > COMPLETION_THRESHOLD_MS && (durationMs - positionMs) <= COMPLETION_THRESHOLD_MS) {
             markEpisodeCompleted(episodeId)
         } else {
-            persistProgressFor(episodeId, positionMs, durationMs)
+            persistProgressFor(episodeId, positionMs, durationMs, triggerSync)
         }
     }
 
-    private fun persistProgressFor(episodeId: Long, positionMs: Long, durationMs: Long) {
+    private fun persistProgressFor(
+        episodeId: Long,
+        positionMs: Long,
+        durationMs: Long,
+        triggerSync: Boolean = false
+    ) {
         val now = System.currentTimeMillis()
         serviceScope.launch(Dispatchers.IO) {
             episodeDao.updatePlaybackProgress(
@@ -273,6 +278,9 @@ class PoddePlaybackService : MediaLibraryService() {
                 lastPlayedAt = now,
                 durationMs = durationMs.coerceAtLeast(0L)
             )
+            if (triggerSync) {
+                workScheduler.enqueueSyncIfEnabled()
+            }
         }
     }
 
@@ -282,9 +290,12 @@ class PoddePlaybackService : MediaLibraryService() {
             episodeDao.setCompleted(
                 episodeId = episodeId,
                 completed = true,
-                completedAt = now
+                completedAt = now,
+                updatedAt = now
             )
             queueDao.removeAndCompact(episodeId)
+            preferencesDataStore.setQueueUpdatedAt(now)
+            workScheduler.enqueueSyncIfEnabled()
 
             val autoDeleteMode = preferencesDataStore.settings.first().autoDeleteMode
             when (autoDeleteMode) {

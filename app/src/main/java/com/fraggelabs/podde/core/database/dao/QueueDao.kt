@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import com.fraggelabs.podde.core.database.entity.QueueItemEntity
 import com.fraggelabs.podde.core.database.model.QueueEpisodeItem
+import com.fraggelabs.podde.core.database.model.SyncQueueEntryRow
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -25,6 +26,17 @@ interface QueueDao {
 
     @Query("SELECT * FROM queue_items ORDER BY position ASC")
     suspend fun getAllQueueItems(): List<QueueItemEntity>
+
+    @Query(
+        """
+        SELECT p.feedUrl AS feedUrl, e.guid AS guid
+        FROM queue_items q
+        INNER JOIN episodes e ON q.episodeId = e.id
+        INNER JOIN podcasts p ON e.podcastId = p.id
+        ORDER BY q.position ASC
+        """
+    )
+    suspend fun getQueueSyncItems(): List<SyncQueueEntryRow>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<QueueItemEntity>)

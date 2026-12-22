@@ -192,4 +192,23 @@
     <string name="feedback_opml_exported">Exported %1$d podcasts</string>
     <string name="feedback_opml_import_error">Failed to import OPML</string>
     <string name="feedback_opml_export_error">Failed to export OPML</string>
+
+    <!-- Self-Hosted Sync (100% opt-in) -->
+    <string name="settings_section_sync">Self-Hosted Sync</string>
+    <string name="settings_sync_enable_title">Sync with Podde Server</string>
+    <string name="settings_sync_enable_subtitle">Optional. Sync subscriptions, listening progress, and Up Next with your own Docker server.</string>
+    <string name="settings_sync_server_url">Server URL</string>
+    <string name="settings_sync_server_url_hint">http://192.168.1.10:7633</string>
+    <string name="settings_sync_api_key">API Key (PODDE_API_KEY)</string>
+    <string name="settings_sync_last_synced">Last synced: %1$s</string>
+    <string name="settings_sync_never">Never</string>
+    <string name="settings_sync_busy">Syncing with server…</string>
+    <string name="action_sync_now">Sync Now</string>
+    <string name="action_test_connection">Test</string>
+    <string name="cd_toggle_api_key_visibility">Toggle API key visibility</string>
+    <string name="feedback_sync_connected">Connected to Podde Server</string>
+    <string name="feedback_sync_success">Synced successfully</string>
+    <string name="feedback_sync_auth_error">Authentication failed — check your API key</string>
+    <string name="feedback_sync_network_error">Could not reach server: %1$s</string>
+    <string name="feedback_sync_missing_fields">Enter both Server URL and API key first</string>
 </resources>

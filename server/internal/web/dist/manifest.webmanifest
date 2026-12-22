@@ -1,0 +1,17 @@
+{
+  "name": "Podde",
+  "short_name": "Podde",
+  "description": "Minimalist, self-hosted FOSS podcast player",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111328",
+  "theme_color": "#111328",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

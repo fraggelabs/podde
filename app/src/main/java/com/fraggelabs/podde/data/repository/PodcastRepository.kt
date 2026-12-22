@@ -2,8 +2,10 @@ package com.fraggelabs.podde.data.repository
 
 import com.fraggelabs.podde.core.database.dao.EpisodeDao
 import com.fraggelabs.podde.core.database.dao.PodcastDao
+import com.fraggelabs.podde.core.database.dao.SyncTombstoneDao
 import com.fraggelabs.podde.core.database.entity.EpisodeEntity
 import com.fraggelabs.podde.core.database.entity.PodcastEntity
+import com.fraggelabs.podde.core.database.entity.SyncTombstoneEntity
 import com.fraggelabs.podde.core.database.model.PodcastWithStats
 import com.fraggelabs.podde.data.datastore.AutoDownloadOnSubscribe
 import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
@@ -43,6 +45,7 @@ data class OpmlImportSummary(
 class PodcastRepository @Inject constructor(
     private val podcastDao: PodcastDao,
     private val episodeDao: EpisodeDao,
+    private val syncTombstoneDao: SyncTombstoneDao,
     private val rssFeedFetcher: RssFeedFetcher,
     private val itunesSearchApi: ItunesSearchApi,
     private val preferencesDataStore: UserPreferencesDataStore,
@@ -78,7 +81,9 @@ class PodcastRepository @Inject constructor(
     suspend fun subscribeByFeedUrl(
         feedUrl: String,
         fallbackArtworkUrl: String = "",
-        allowAutoDownloadLatest: Boolean = true
+        allowAutoDownloadLatest: Boolean = true,
+        triggerRemoteSync: Boolean = true,
+        updatedAtOverride: Long? = null
     ): SubscribeResult {
         val normalizedInput = feedUrl.trim()
         require(normalizedInput.startsWith("http://", true) || normalizedInput.startsWith("https://", true)) {
@@ -112,6 +117,8 @@ class PodcastRepository @Inject constructor(
         val parsed = fetchResult.feed
         val resolvedArtwork = parsed.artworkUrl.ifBlank { fallbackArtworkUrl }
 
+        syncTombstoneDao.deleteByFeedUrl(canonicalUrl)
+
         val podcastId = podcastDao.insert(
             PodcastEntity(
                 feedUrl = canonicalUrl,
@@ -124,7 +131,8 @@ class PodcastRepository @Inject constructor(
                 lastModified = fetchResult.lastModified,
                 subscribedAt = now,
                 lastSyncedAt = now,
-                autoDownloadEnabled = true
+                autoDownloadEnabled = true,
+                updatedAt = updatedAtOverride ?: now
             )
         )
 
@@ -157,6 +165,10 @@ class PodcastRepository @Inject constructor(
                     )
                 }
             }
+        }
+
+        if (triggerRemoteSync) {
+            workScheduler.enqueueSyncIfEnabled()
         }
 
         return SubscribeResult(
@@ -292,7 +304,17 @@ class PodcastRepository @Inject constructor(
         }
 
     suspend fun unsubscribe(podcastId: Long) {
+        val existing = podcastDao.getById(podcastId)
         fileManager.deletePodcastFiles(podcastId)
         podcastDao.deleteById(podcastId)
+        if (existing != null) {
+            syncTombstoneDao.upsert(
+                SyncTombstoneEntity(
+                    feedUrl = existing.feedUrl,
+                    deletedAt = System.currentTimeMillis()
+                )
+            )
+            workScheduler.enqueueSyncIfEnabled()
+        }
     }
 }

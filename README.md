@@ -49,10 +49,14 @@
   - Background RSS syncing (`ETag` / `If-Modified-Since` conditional GET) chained into resumable HTTP `Range` downloads via **WorkManager** (with Wi-Fi-only and battery constraints).
   - **Back-catalog protection:** Never floods storage on subscribe (configurable `None` or `Latest 1` on manual subscribe; always `0` on bulk OPML import).
   - **Auto-delete** completed episodes (immediately or after 24h) and **Keep latest N per show** (`1 / 3 / 5 / 10 / All`, default `5`).
-- **Material 3 Expressive Theming:**
+- **Material 3 Expressive Theming & Localization:**
   - System / Light / Dark modes, Android 12+ **Dynamic Color (Material You)**, and 5 custom tonal seed palettes (*Ocean*, *Forest*, *Terracotta*, *Violet*, *Monochrome*).
-- **Easy Migration:**
-  - Search podcasts via the public iTunes Search API, paste any RSS/Atom URL directly, or **Import / Export OPML** from Settings.
+  - Full **English & Swedish** localization with live in-app language switching.
+- **Easy Migration & Bulk Backlog Tools:**
+  - Search podcasts via the public iTunes Search API (tap any result to preview description & recent episodes before subscribing), paste any RSS/Atom URL directly, or **Import / Export OPML** from Settings.
+  - One-tap **Mark all as played** (per show, older than an episode, or globally) to cleanly clear old backlogs when switching apps.
+- **Optional Self-Hosted Sync & Web App (`podde-server`):**
+  - 100% opt-in single-container **Go + SQLite** Docker server (`~20 MB`, port `7633`) with an embedded minimalist **Web App / PWA** to keep subscriptions, listening progress, and Up Next synced across Android devices and desktop browsers.
 
 ---
 
@@ -69,6 +73,37 @@ Podde is designed to be installed and kept up-to-date directly from GitHub Relea
 2. Obtainium automatically tracks the signed `podde-v*.apk` attached to each GitHub Release and keeps Podde updated.
 
 Prefer a manual install? Tap **Download APK** above to grab the latest signed APK directly from [GitHub Releases](https://github.com/fraggelabs/podde/releases/latest).
+
+---
+
+## Self-Hosted Sync & Web App (Optional Docker Server)
+
+Podde is **100% offline-first by default** and never requires a server. If you want multi-device sync and a matching browser player on your homelab or NAS, run the lightweight **Podde Server** container (pure Go + SQLite, ~20 MB, multi-arch `amd64`/`arm64`):
+
+```yaml
+services:
+  podde:
+    image: ghcr.io/fraggelabs/podde-server:latest
+    container_name: podde-server
+    restart: unless-stopped
+    ports:
+      - "7633:7633"
+    environment:
+      - PODDE_PORT=7633
+      # Leave empty on first start to auto-generate a key (printed to logs & saved in /data/api-key.txt)
+      - PODDE_API_KEY=your-secret-api-key
+      - PODDE_SYNC_INTERVAL=30m
+    volumes:
+      - podde_data:/data
+
+volumes:
+  podde_data:
+```
+
+1. Start the server (`docker compose up -d`) and open `http://<your-server>:7633` in any browser to use the built-in Web App (English & Swedish).
+2. In Podde on Android, open **Settings → Self-Hosted Sync**, toggle **Sync with Podde Server**, enter your server URL (`http://192.168.x.x:7633` or your HTTPS reverse-proxy URL) and `PODDE_API_KEY`, then tap **Sync Now**.
+
+See [`server/`](server/) for the full Go source, `Dockerfile`, and `docker-compose.yml`.
 
 ---
 

@@ -6,9 +6,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.fraggelabs.podde.core.database.dao.EpisodeDao
 import com.fraggelabs.podde.core.database.dao.PodcastDao
 import com.fraggelabs.podde.core.database.dao.QueueDao
+import com.fraggelabs.podde.core.database.dao.SyncTombstoneDao
 import com.fraggelabs.podde.core.database.entity.DownloadStatus
 import com.fraggelabs.podde.core.database.entity.EpisodeEntity
 import com.fraggelabs.podde.core.database.entity.PodcastEntity
+import com.fraggelabs.podde.core.database.entity.SyncTombstoneEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -29,6 +31,7 @@ class PoddeDatabaseTest {
     private lateinit var podcastDao: PodcastDao
     private lateinit var episodeDao: EpisodeDao
     private lateinit var queueDao: QueueDao
+    private lateinit var tombstoneDao: SyncTombstoneDao
 
     @Before
     fun setUp() {
@@ -39,6 +42,7 @@ class PoddeDatabaseTest {
         podcastDao = db.podcastDao()
         episodeDao = db.episodeDao()
         queueDao = db.queueDao()
+        tombstoneDao = db.syncTombstoneDao()
     }
 
     @After
@@ -300,6 +304,77 @@ class PoddeDatabaseTest {
         // Global mark all played clears both Show A and Show B
         assertEquals(4, episodeDao.markAllCompletedGlobally(now))
         assertTrue(episodeDao.observeNewReleases(0L).first().isEmpty())
+    }
+
+    @Test
+    fun syncLwwRemoteStateAndTombstones_enforceTimestamps() = runTest {
+        val t1 = 1_766_000_000_000L
+        val t2 = t1 + 10_000L
+        val t3 = t1 + 20_000L
+
+        val showId = podcastDao.insert(
+            PodcastEntity(feedUrl = "https://example.com/sync", title = "Sync Show", subscribedAt = t1, updatedAt = t1)
+        )
+        val epId = episodeDao.upsertPreservingLocalState(
+            listOf(
+                EpisodeEntity(
+                    podcastId = showId,
+                    guid = "ep-sync-1",
+                    title = "Sync Ep",
+                    audioUrl = "https://example.com/ep1.mp3",
+                    publishedAt = t1
+                )
+            )
+        ).single()
+
+        // Local progress at t2
+        episodeDao.updatePlaybackProgress(epId, positionMs = 120_000L, lastPlayedAt = t2)
+        val delta = episodeDao.getSyncableStatesSince(t1)
+        assertEquals(1, delta.size)
+        assertEquals("https://example.com/sync", delta.single().feedUrl)
+        assertEquals(120_000L, delta.single().playbackPositionMs)
+
+        // Stale remote update (t1 < t2) must be ignored
+        val staleApplied = episodeDao.applyRemoteStateIfNewer(
+            podcastId = showId,
+            guid = "ep-sync-1",
+            playbackPositionMs = 30_000L,
+            isCompleted = false,
+            completedAt = null,
+            isArchived = false,
+            lastPlayedAt = t1,
+            updatedAt = t1
+        )
+        assertEquals(0, staleApplied)
+        assertEquals(120_000L, episodeDao.getById(epId)!!.playbackPositionMs)
+
+        // Newer remote update (t3 > t2) must apply
+        val freshApplied = episodeDao.applyRemoteStateIfNewer(
+            podcastId = showId,
+            guid = "ep-sync-1",
+            playbackPositionMs = 0L,
+            isCompleted = true,
+            completedAt = t3,
+            isArchived = false,
+            lastPlayedAt = t3,
+            updatedAt = t3
+        )
+        assertEquals(1, freshApplied)
+        val updated = episodeDao.getById(epId)!!
+        assertTrue(updated.isCompleted)
+        assertEquals(t3, updated.updatedAt)
+
+        // Queue sync items resolve canonical (feedUrl, guid)
+        queueDao.addPlayLast(epId, t3)
+        val queueSync = queueDao.getQueueSyncItems()
+        assertEquals(1, queueSync.size)
+        assertEquals("https://example.com/sync", queueSync.single().feedUrl)
+        assertEquals("ep-sync-1", queueSync.single().guid)
+
+        // Tombstones track unsubscriptions since last sync
+        tombstoneDao.upsert(SyncTombstoneEntity("https://example.com/old", t2))
+        assertEquals(1, tombstoneDao.getDeletedSince(t1).size)
+        assertEquals(0, tombstoneDao.getDeletedSince(t2).size)
     }
 
     private fun assertTrue(condition: Boolean) {

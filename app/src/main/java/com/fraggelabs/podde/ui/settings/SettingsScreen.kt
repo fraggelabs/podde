@@ -30,6 +30,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -55,6 +59,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,8 +68,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,6 +91,10 @@ import com.fraggelabs.podde.data.opml.OpmlHandler
 import com.fraggelabs.podde.data.repository.EpisodeRepository
 import com.fraggelabs.podde.data.repository.PodcastRepository
 import com.fraggelabs.podde.data.storage.EpisodeFileManager
+import com.fraggelabs.podde.data.sync.PoddeSyncClient
+import com.fraggelabs.podde.data.sync.PoddeSyncManager
+import com.fraggelabs.podde.data.sync.SyncAuthException
+import com.fraggelabs.podde.data.sync.SyncOutcome
 import com.fraggelabs.podde.ui.podcasts.UiText
 import com.fraggelabs.podde.worker.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -94,6 +107,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
 import javax.inject.Inject
 
 @HiltViewModel
@@ -104,7 +119,9 @@ class SettingsViewModel @Inject constructor(
     private val episodeRepository: EpisodeRepository,
     private val opmlHandler: OpmlHandler,
     private val fileManager: EpisodeFileManager,
-    private val workScheduler: WorkScheduler
+    private val workScheduler: WorkScheduler,
+    private val syncClient: PoddeSyncClient,
+    private val syncManager: PoddeSyncManager
 ) : ViewModel() {
 
     val settings: StateFlow<UserSettings> = preferencesDataStore.settings
@@ -119,6 +136,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _isOpmlBusy = MutableStateFlow(false)
     val isOpmlBusy: StateFlow<Boolean> = _isOpmlBusy.asStateFlow()
+
+    private val _isSyncBusy = MutableStateFlow(false)
+    val isSyncBusy: StateFlow<Boolean> = _isSyncBusy.asStateFlow()
 
     private val _message = MutableStateFlow<UiText?>(null)
     val message: StateFlow<UiText?> = _message.asStateFlow()
@@ -252,6 +272,69 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setSyncEnabled(enabled: Boolean) = viewModelScope.launch {
+        preferencesDataStore.setSyncEnabled(enabled)
+        workScheduler.updatePeriodicServerSync(enabled)
+        if (enabled && settings.value.syncServerUrl.isNotBlank() && settings.value.syncApiKey.isNotBlank()) {
+            workScheduler.enqueueSyncIfEnabled(delaySeconds = 0L)
+        }
+    }
+
+    fun testSyncConnection(serverUrl: String, apiKey: String) = viewModelScope.launch {
+        if (_isSyncBusy.value) return@launch
+        if (serverUrl.isBlank() || apiKey.isBlank()) {
+            _message.value = UiText.Res(R.string.feedback_sync_missing_fields)
+            return@launch
+        }
+        _isSyncBusy.value = true
+        try {
+            preferencesDataStore.setSyncServerConfig(serverUrl, apiKey)
+            val result = withContext(Dispatchers.IO) {
+                syncClient.testConnection(serverUrl, apiKey)
+            }
+            result.fold(
+                onSuccess = {
+                    _message.value = UiText.Res(R.string.feedback_sync_connected)
+                },
+                onFailure = { err ->
+                    _message.value = if (err is SyncAuthException) {
+                        UiText.Res(R.string.feedback_sync_auth_error)
+                    } else {
+                        UiText.Res(R.string.feedback_sync_network_error, listOf(err.message ?: ""))
+                    }
+                }
+            )
+        } finally {
+            _isSyncBusy.value = false
+        }
+    }
+
+    fun saveAndSyncNow(serverUrl: String, apiKey: String) = viewModelScope.launch {
+        if (_isSyncBusy.value) return@launch
+        if (serverUrl.isBlank() || apiKey.isBlank()) {
+            _message.value = UiText.Res(R.string.feedback_sync_missing_fields)
+            return@launch
+        }
+        _isSyncBusy.value = true
+        try {
+            preferencesDataStore.setSyncServerConfig(serverUrl, apiKey)
+            preferencesDataStore.setSyncEnabled(true)
+            workScheduler.updatePeriodicServerSync(true)
+            val outcome = withContext(Dispatchers.IO) { syncManager.syncNow() }
+            _message.value = when (outcome) {
+                is SyncOutcome.Success -> UiText.Res(R.string.feedback_sync_success)
+                is SyncOutcome.AuthError -> UiText.Res(R.string.feedback_sync_auth_error)
+                is SyncOutcome.NetworkError -> UiText.Res(
+                    R.string.feedback_sync_network_error,
+                    listOf(outcome.message)
+                )
+                SyncOutcome.Disabled -> UiText.Res(R.string.feedback_sync_missing_fields)
+            }
+        } finally {
+            _isSyncBusy.value = false
+        }
+    }
+
     fun consumeMessage() {
         _message.value = null
     }
@@ -275,11 +358,24 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val downloadedBytes by viewModel.downloadedBytes.collectAsStateWithLifecycle()
     val isOpmlBusy by viewModel.isOpmlBusy.collectAsStateWithLifecycle()
+    val isSyncBusy by viewModel.isSyncBusy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     var showClearDownloadsDialog by remember { mutableStateOf(false) }
     var showMarkAllGlobalDialog by remember { mutableStateOf(false) }
+    var serverUrlInput by rememberSaveable { mutableStateOf("") }
+    var apiKeyInput by rememberSaveable { mutableStateOf("") }
+    var apiKeyVisible by rememberSaveable { mutableStateOf(false) }
+    var syncFieldsInitialized by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(settings.syncServerUrl, settings.syncApiKey) {
+        if (!syncFieldsInitialized && (settings.syncServerUrl.isNotEmpty() || settings.syncApiKey.isNotEmpty())) {
+            serverUrlInput = settings.syncServerUrl
+            apiKeyInput = settings.syncApiKey
+            syncFieldsInitialized = true
+        }
+    }
 
     val importOpmlLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -665,6 +761,117 @@ fun SettingsScreen(
                         }
                         FilledTonalButton(onClick = { showMarkAllGlobalDialog = true }) {
                             Icon(Icons.Rounded.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+
+            // 6. SELF-HOSTED SYNC (100% OPT-IN)
+            item {
+                SettingsSectionCard(title = stringResource(R.string.settings_section_sync)) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_sync_enable_title),
+                        subtitle = stringResource(R.string.settings_sync_enable_subtitle),
+                        checked = settings.syncEnabled,
+                        onCheckedChange = viewModel::setSyncEnabled
+                    )
+
+                    if (settings.syncEnabled) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OutlinedTextField(
+                            value = serverUrlInput,
+                            onValueChange = { serverUrlInput = it },
+                            label = { Text(stringResource(R.string.settings_sync_server_url)) },
+                            placeholder = { Text(stringResource(R.string.settings_sync_server_url_hint)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = apiKeyInput,
+                            onValueChange = { apiKeyInput = it },
+                            label = { Text(stringResource(R.string.settings_sync_api_key)) },
+                            singleLine = true,
+                            visualTransformation = if (apiKeyVisible) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { apiKeyVisible = !apiKeyVisible }) {
+                                    Icon(
+                                        imageVector = if (apiKeyVisible) {
+                                            Icons.Rounded.VisibilityOff
+                                        } else {
+                                            Icons.Rounded.Visibility
+                                        },
+                                        contentDescription = stringResource(R.string.cd_toggle_api_key_visibility)
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val lastSyncLabel = if (settings.lastSyncAt > 0L) {
+                            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                                .format(Date(settings.lastSyncAt))
+                        } else {
+                            stringResource(R.string.settings_sync_never)
+                        }
+                        Text(
+                            text = stringResource(R.string.settings_sync_last_synced, lastSyncLabel),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        if (isSyncBusy) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                LoadingIndicator(modifier = Modifier.size(30.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_sync_busy),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        } else {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                FilledTonalButton(
+                                    onClick = { viewModel.saveAndSyncNow(serverUrlInput, apiKeyInput) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Sync,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.action_sync_now),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.testSyncConnection(serverUrlInput, apiKeyInput) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.action_test_connection),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }

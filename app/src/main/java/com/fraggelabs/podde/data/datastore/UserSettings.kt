@@ -44,5 +44,11 @@ data class UserSettings(
     val keepLatestDownloadsPerShow: Int = 5, // 1, 3, 5, 10, or 0 = Unlimited
     val skipBackSeconds: Int = 15,
     val skipForwardSeconds: Int = 30,
-    val playbackSpeed: Float = 1.0f
+    val playbackSpeed: Float = 1.0f,
+    // Optional self-hosted Podde Server sync (100% opt-in, disabled by default)
+    val syncEnabled: Boolean = false,
+    val syncServerUrl: String = "",
+    val syncApiKey: String = "",
+    val lastSyncAt: Long = 0L,
+    val queueUpdatedAt: Long = 0L
 )

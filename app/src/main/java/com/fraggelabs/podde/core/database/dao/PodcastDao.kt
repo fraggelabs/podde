@@ -27,6 +27,12 @@ interface PodcastDao {
     @Query("SELECT * FROM podcasts ORDER BY title COLLATE NOCASE ASC")
     suspend fun getAll(): List<PodcastEntity>
 
+    @Query("SELECT * FROM podcasts WHERE updatedAt > :since")
+    suspend fun getModifiedSince(since: Long): List<PodcastEntity>
+
+    @Query("UPDATE podcasts SET updatedAt = :updatedAt WHERE id = :podcastId")
+    suspend fun touchUpdatedAt(podcastId: Long, updatedAt: Long)
+
     @Query("SELECT * FROM podcasts WHERE id = :podcastId")
     fun observeById(podcastId: Long): Flow<PodcastEntity?>
 

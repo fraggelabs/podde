@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,6 +36,11 @@ class UserPreferencesDataStore @Inject constructor(
         val SKIP_BACK_SECONDS = intPreferencesKey("skip_back_seconds")
         val SKIP_FORWARD_SECONDS = intPreferencesKey("skip_forward_seconds")
         val PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
+        val SYNC_ENABLED = booleanPreferencesKey("sync_enabled")
+        val SYNC_SERVER_URL = stringPreferencesKey("sync_server_url")
+        val SYNC_API_KEY = stringPreferencesKey("sync_api_key")
+        val LAST_SYNC_AT = longPreferencesKey("last_sync_at")
+        val QUEUE_UPDATED_AT = longPreferencesKey("queue_updated_at")
     }
 
     val settings: Flow<UserSettings> = context.poddeDataStore.data.map { prefs ->
@@ -55,7 +61,12 @@ class UserPreferencesDataStore @Inject constructor(
             keepLatestDownloadsPerShow = prefs[Keys.KEEP_LATEST_DOWNLOADS] ?: 5,
             skipBackSeconds = prefs[Keys.SKIP_BACK_SECONDS] ?: 15,
             skipForwardSeconds = prefs[Keys.SKIP_FORWARD_SECONDS] ?: 30,
-            playbackSpeed = prefs[Keys.PLAYBACK_SPEED] ?: 1.0f
+            playbackSpeed = prefs[Keys.PLAYBACK_SPEED] ?: 1.0f,
+            syncEnabled = prefs[Keys.SYNC_ENABLED] ?: false,
+            syncServerUrl = prefs[Keys.SYNC_SERVER_URL] ?: "",
+            syncApiKey = prefs[Keys.SYNC_API_KEY] ?: "",
+            lastSyncAt = prefs[Keys.LAST_SYNC_AT] ?: 0L,
+            queueUpdatedAt = prefs[Keys.QUEUE_UPDATED_AT] ?: 0L
         )
     }
 
@@ -108,6 +119,31 @@ class UserPreferencesDataStore @Inject constructor(
 
     suspend fun setPlaybackSpeed(speed: Float) {
         context.poddeDataStore.edit { it[Keys.PLAYBACK_SPEED] = speed.coerceIn(0.5f, 3.0f) }
+    }
+
+    suspend fun setSyncEnabled(enabled: Boolean) {
+        context.poddeDataStore.edit { it[Keys.SYNC_ENABLED] = enabled }
+    }
+
+    suspend fun setSyncServerConfig(serverUrl: String, apiKey: String) {
+        val cleanedUrl = serverUrl.trim().trimEnd('/')
+        val cleanedKey = apiKey.trim()
+        context.poddeDataStore.edit { prefs ->
+            val previousUrl = prefs[Keys.SYNC_SERVER_URL] ?: ""
+            prefs[Keys.SYNC_SERVER_URL] = cleanedUrl
+            prefs[Keys.SYNC_API_KEY] = cleanedKey
+            if (previousUrl != cleanedUrl) {
+                prefs[Keys.LAST_SYNC_AT] = 0L
+            }
+        }
+    }
+
+    suspend fun setLastSyncAt(epochMs: Long) {
+        context.poddeDataStore.edit { it[Keys.LAST_SYNC_AT] = epochMs }
+    }
+
+    suspend fun setQueueUpdatedAt(epochMs: Long) {
+        context.poddeDataStore.edit { it[Keys.QUEUE_UPDATED_AT] = epochMs }
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(name: String, default: T): T =

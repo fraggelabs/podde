@@ -1,0 +1,20 @@
+services:
+  podde:
+    image: ghcr.io/fraggelabs/podde-server:latest
+    # Uncomment to build locally instead of pulling from GHCR:
+    # build: .
+    container_name: podde-server
+    restart: unless-stopped
+    ports:
+      - "7633:7633"
+    environment:
+      - PODDE_PORT=7633
+      # Leave empty on first start to auto-generate a key (logged & saved in /data/api-key.txt),
+      # or set your own strong key:
+      - PODDE_API_KEY=${PODDE_API_KEY:-}
+      - PODDE_SYNC_INTERVAL=30m
+    volumes:
+      - podde_data:/data
+
+volumes:
+  podde_data:

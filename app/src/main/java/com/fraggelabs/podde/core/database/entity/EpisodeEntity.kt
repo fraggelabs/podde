@@ -1,5 +1,6 @@
 package com.fraggelabs.podde.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -42,5 +43,7 @@ data class EpisodeEntity(
     val isArchived: Boolean = false,
     val downloadStatus: DownloadStatus = DownloadStatus.NOT_DOWNLOADED,
     val localFilePath: String? = null,
-    val downloadedAt: Long? = null
+    val downloadedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = 0L
 )

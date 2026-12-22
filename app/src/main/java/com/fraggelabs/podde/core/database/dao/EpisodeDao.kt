@@ -10,6 +10,7 @@ import com.fraggelabs.podde.core.database.entity.EpisodeEntity
 import com.fraggelabs.podde.core.database.model.AutoDownloadCandidate
 import com.fraggelabs.podde.core.database.model.DownloadedEpisodeRecord
 import com.fraggelabs.podde.core.database.model.EpisodeWithPodcast
+import com.fraggelabs.podde.core.database.model.SyncEpisodeStateRow
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -146,7 +147,8 @@ interface EpisodeDao {
         UPDATE episodes
         SET playbackPositionMs = :positionMs,
             lastPlayedAt = :lastPlayedAt,
-            durationMs = CASE WHEN :durationMs > 0 THEN :durationMs ELSE durationMs END
+            durationMs = CASE WHEN :durationMs > 0 THEN :durationMs ELSE durationMs END,
+            updatedAt = :lastPlayedAt
         WHERE id = :episodeId
         """
     )
@@ -162,18 +164,25 @@ interface EpisodeDao {
         UPDATE episodes
         SET isCompleted = :completed,
             completedAt = :completedAt,
-            playbackPositionMs = CASE WHEN :completed = 1 THEN 0 ELSE playbackPositionMs END
+            playbackPositionMs = CASE WHEN :completed = 1 THEN 0 ELSE playbackPositionMs END,
+            updatedAt = :updatedAt
         WHERE id = :episodeId
         """
     )
-    suspend fun setCompleted(episodeId: Long, completed: Boolean, completedAt: Long?)
+    suspend fun setCompleted(
+        episodeId: Long,
+        completed: Boolean,
+        completedAt: Long?,
+        updatedAt: Long = completedAt ?: System.currentTimeMillis()
+    )
 
     @Query(
         """
         UPDATE episodes
         SET isCompleted = 1,
             completedAt = COALESCE(completedAt, :completedAt),
-            playbackPositionMs = 0
+            playbackPositionMs = 0,
+            updatedAt = :completedAt
         WHERE podcastId = :podcastId AND isCompleted = 0
         """
     )
@@ -183,18 +192,23 @@ interface EpisodeDao {
         """
         UPDATE episodes
         SET isCompleted = 0,
-            completedAt = NULL
+            completedAt = NULL,
+            updatedAt = :updatedAt
         WHERE podcastId = :podcastId AND isCompleted = 1
         """
     )
-    suspend fun markAllUnplayedForPodcast(podcastId: Long): Int
+    suspend fun markAllUnplayedForPodcast(
+        podcastId: Long,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Int
 
     @Query(
         """
         UPDATE episodes
         SET isCompleted = 1,
             completedAt = COALESCE(completedAt, :completedAt),
-            playbackPositionMs = 0
+            playbackPositionMs = 0,
+            updatedAt = :completedAt
         WHERE podcastId = :podcastId
           AND publishedAt <= :upToPublishedAt
           AND isCompleted = 0
@@ -211,14 +225,64 @@ interface EpisodeDao {
         UPDATE episodes
         SET isCompleted = 1,
             completedAt = COALESCE(completedAt, :completedAt),
-            playbackPositionMs = 0
+            playbackPositionMs = 0,
+            updatedAt = :completedAt
         WHERE isCompleted = 0
         """
     )
     suspend fun markAllCompletedGlobally(completedAt: Long): Int
 
-    @Query("UPDATE episodes SET isArchived = :archived WHERE id = :episodeId")
-    suspend fun setArchived(episodeId: Long, archived: Boolean)
+    @Query("UPDATE episodes SET isArchived = :archived, updatedAt = :updatedAt WHERE id = :episodeId")
+    suspend fun setArchived(
+        episodeId: Long,
+        archived: Boolean,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
+    @Query(
+        """
+        SELECT p.feedUrl AS feedUrl,
+               e.guid AS guid,
+               e.playbackPositionMs AS playbackPositionMs,
+               e.isCompleted AS isCompleted,
+               e.completedAt AS completedAt,
+               e.isArchived AS isArchived,
+               e.lastPlayedAt AS lastPlayedAt,
+               e.updatedAt AS updatedAt
+        FROM episodes e
+        INNER JOIN podcasts p ON e.podcastId = p.id
+        WHERE e.updatedAt > :since
+        """
+    )
+    suspend fun getSyncableStatesSince(since: Long): List<SyncEpisodeStateRow>
+
+    @Query("SELECT * FROM episodes WHERE podcastId = :podcastId AND guid = :guid LIMIT 1")
+    suspend fun getByPodcastAndGuid(podcastId: Long, guid: String): EpisodeEntity?
+
+    @Query(
+        """
+        UPDATE episodes
+        SET playbackPositionMs = :playbackPositionMs,
+            isCompleted = :isCompleted,
+            completedAt = :completedAt,
+            isArchived = :isArchived,
+            lastPlayedAt = :lastPlayedAt,
+            updatedAt = :updatedAt
+        WHERE podcastId = :podcastId
+          AND guid = :guid
+          AND updatedAt < :updatedAt
+        """
+    )
+    suspend fun applyRemoteStateIfNewer(
+        podcastId: Long,
+        guid: String,
+        playbackPositionMs: Long,
+        isCompleted: Boolean,
+        completedAt: Long?,
+        isArchived: Boolean,
+        lastPlayedAt: Long?,
+        updatedAt: Long
+    ): Int
 
     @Query(
         """

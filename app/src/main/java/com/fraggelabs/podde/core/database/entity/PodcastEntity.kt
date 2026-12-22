@@ -1,5 +1,6 @@
 package com.fraggelabs.podde.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -24,5 +25,7 @@ data class PodcastEntity(
     val subscribedAt: Long,
     val lastSyncedAt: Long = 0L,
     val autoDownloadEnabled: Boolean = true,
-    val keepLatestDownloadsOverride: Int? = null
+    val keepLatestDownloadsOverride: Int? = null,
+    @ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = subscribedAt
 )

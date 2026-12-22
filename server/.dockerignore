@@ -1,0 +1,8 @@
+*.exe
+podde-server
+data/
+podde-data/
+*.db
+*.db-shm
+*.db-wal
+.env

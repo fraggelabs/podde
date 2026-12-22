@@ -192,4 +192,23 @@
     <string name="feedback_opml_exported">Exporterade %1$d poddar</string>
     <string name="feedback_opml_import_error">Kunde inte importera OPML</string>
     <string name="feedback_opml_export_error">Kunde inte exportera OPML</string>
+
+    <!-- Self-Hosted Sync (100% opt-in) -->
+    <string name="settings_section_sync">Egen synkserver</string>
+    <string name="settings_sync_enable_title">Synka med Podde Server</string>
+    <string name="settings_sync_enable_subtitle">Frivilligt. Synka prenumerationer, lyssningsprogress och spelkö med din egen Docker-server.</string>
+    <string name="settings_sync_server_url">Server-URL</string>
+    <string name="settings_sync_server_url_hint">http://192.168.1.10:7633</string>
+    <string name="settings_sync_api_key">API-nyckel (PODDE_API_KEY)</string>
+    <string name="settings_sync_last_synced">Senast synkad: %1$s</string>
+    <string name="settings_sync_never">Aldrig</string>
+    <string name="settings_sync_busy">Synkar med servern…</string>
+    <string name="action_sync_now">Synka nu</string>
+    <string name="action_test_connection">Testa</string>
+    <string name="cd_toggle_api_key_visibility">Visa eller dölj API-nyckel</string>
+    <string name="feedback_sync_connected">Ansluten till Podde Server</string>
+    <string name="feedback_sync_success">Synkning klar</string>
+    <string name="feedback_sync_auth_error">Inloggning misslyckades – kontrollera din API-nyckel</string>
+    <string name="feedback_sync_network_error">Kunde inte nå servern: %1$s</string>
+    <string name="feedback_sync_missing_fields">Fyll i både Server-URL och API-nyckel först</string>
 </resources>

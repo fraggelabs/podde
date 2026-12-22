@@ -6,6 +6,7 @@ import com.fraggelabs.podde.core.database.PoddeDatabase
 import com.fraggelabs.podde.core.database.dao.EpisodeDao
 import com.fraggelabs.podde.core.database.dao.PodcastDao
 import com.fraggelabs.podde.core.database.dao.QueueDao
+import com.fraggelabs.podde.core.database.dao.SyncTombstoneDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -34,7 +35,9 @@ object DatabaseModule {
             context,
             PoddeDatabase::class.java,
             "podde.db"
-        ).build()
+        )
+            .addMigrations(PoddeDatabase.MIGRATION_1_2)
+            .build()
 
     @Provides
     fun providePodcastDao(database: PoddeDatabase): PodcastDao = database.podcastDao()
@@ -44,6 +47,9 @@ object DatabaseModule {
 
     @Provides
     fun provideQueueDao(database: PoddeDatabase): QueueDao = database.queueDao()
+
+    @Provides
+    fun provideSyncTombstoneDao(database: PoddeDatabase): SyncTombstoneDao = database.syncTombstoneDao()
 }
 
 @Module
@@ -70,7 +76,7 @@ object NetworkModule {
             .cache(Cache(cacheDir, 25L * 1024L * 1024L))
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
-                    .header("User-Agent", "Podde/0.1 (Android Podcast Player)")
+                    .header("User-Agent", "Podde/0.3 (Android Podcast Player)")
                     .build()
                 chain.proceed(request)
             }
