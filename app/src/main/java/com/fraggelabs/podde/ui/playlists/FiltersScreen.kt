@@ -58,11 +58,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.common.TimeFormatters
 import com.fraggelabs.podde.core.database.model.EpisodeWithPodcast
 import com.fraggelabs.podde.core.designsystem.components.ArtworkImage
@@ -82,12 +85,13 @@ fun FiltersScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val pullRefreshState = rememberPullToRefreshState()
+    val context = LocalContext.current
 
     LaunchedEffect(uiState.feedback) {
         val fb = uiState.feedback ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
-            message = fb.message,
-            actionLabel = if (fb.undoAction != null) "Undo" else null,
+            message = fb.message.resolve(context),
+            actionLabel = if (fb.undoAction != null) context.getString(R.string.action_undo) else null,
             duration = SnackbarDuration.Short
         )
         if (result == SnackbarResult.ActionPerformed && fb.undoAction != null) {
@@ -106,10 +110,13 @@ fun FiltersScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             LargeTopAppBar(
-                title = { Text("Listen", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.nav_listen), fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.cd_settings)
+                        )
                     }
                 },
                 scrollBehavior = scrollBehavior
@@ -132,7 +139,6 @@ fun FiltersScreen(
                 .padding(innerPadding)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Expressive Connected Toggle Button Group
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                     modifier = Modifier
@@ -150,6 +156,7 @@ fun FiltersScreen(
                             tabs.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         }
+                        val label = stringResource(tab.labelRes)
                         ToggleButton(
                             checked = uiState.selectedTab == tab,
                             onCheckedChange = { if (it) viewModel.selectTab(tab) },
@@ -157,7 +164,7 @@ fun FiltersScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
-                                text = if (count > 0) "${tab.label} ($count)" else tab.label,
+                                text = if (count > 0) "$label ($count)" else label,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -181,21 +188,25 @@ fun FiltersScreen(
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = if (uiState.selectedTab == SmartPlaylistTab.NEW_RELEASES) {
-                                "All caught up"
-                            } else {
-                                "Nothing in progress"
-                            },
+                            text = stringResource(
+                                if (uiState.selectedTab == SmartPlaylistTab.NEW_RELEASES) {
+                                    R.string.empty_new_releases_title
+                                } else {
+                                    R.string.empty_in_progress_title
+                                }
+                            ),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = if (uiState.selectedTab == SmartPlaylistTab.NEW_RELEASES) {
-                                "Subscribe to podcasts in the Podcasts tab to populate New Releases automatically."
-                            } else {
-                                "Episodes you start listening to will appear here automatically."
-                            },
+                            text = stringResource(
+                                if (uiState.selectedTab == SmartPlaylistTab.NEW_RELEASES) {
+                                    R.string.empty_new_releases_body
+                                } else {
+                                    R.string.empty_in_progress_body
+                                }
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -245,9 +256,12 @@ private fun SmartPlaylistEpisodeCard(
 ) {
     val ep = item.episode
     var menuExpanded by remember { mutableStateOf(false) }
-    val dateText = remember(ep.publishedAt) { TimeFormatters.formatPublishedDate(ep.publishedAt) }
-    val durationText = remember(ep.durationMs, ep.playbackPositionMs) {
-        TimeFormatters.formatRemainingHuman(ep.durationMs, ep.playbackPositionMs)
+    val context = LocalContext.current
+    val dateText = remember(ep.publishedAt, context) {
+        TimeFormatters.formatPublishedDate(context, ep.publishedAt)
+    }
+    val durationText = remember(ep.durationMs, ep.playbackPositionMs, context) {
+        TimeFormatters.formatRemainingHuman(context, ep.durationMs, ep.playbackPositionMs)
     }
 
     Surface(
@@ -305,7 +319,6 @@ private fun SmartPlaylistEpisodeCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Material 3 Expressive Download Indicator + SplitButton for Play/Quick Actions
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -331,11 +344,13 @@ private fun SmartPlaylistEpisodeCard(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = when {
-                                        isCurrentlyPlaying -> "Pause"
-                                        ep.playbackPositionMs >= 5_000L -> "Resume"
-                                        else -> "Play"
-                                    },
+                                    text = stringResource(
+                                        when {
+                                            isCurrentlyPlaying -> R.string.action_pause
+                                            ep.playbackPositionMs >= 5_000L -> R.string.action_resume
+                                            else -> R.string.action_play
+                                        }
+                                    ),
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }
@@ -347,7 +362,7 @@ private fun SmartPlaylistEpisodeCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = "More episode actions",
+                                    contentDescription = stringResource(R.string.cd_more_options),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -359,7 +374,7 @@ private fun SmartPlaylistEpisodeCard(
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Play Next") },
+                            text = { Text(stringResource(R.string.action_play_next)) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -367,7 +382,7 @@ private fun SmartPlaylistEpisodeCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Play Last") },
+                            text = { Text(stringResource(R.string.action_play_last)) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -375,7 +390,7 @@ private fun SmartPlaylistEpisodeCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Mark Played") },
+                            text = { Text(stringResource(R.string.action_mark_played)) },
                             leadingIcon = { Icon(Icons.Rounded.CheckCircleOutline, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -383,7 +398,7 @@ private fun SmartPlaylistEpisodeCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Archive") },
+                            text = { Text(stringResource(R.string.action_archive)) },
                             leadingIcon = { Icon(Icons.Rounded.Archive, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false

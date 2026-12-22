@@ -9,6 +9,7 @@ import com.fraggelabs.podde.data.datastore.AutoDownloadOnSubscribe
 import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
 import com.fraggelabs.podde.data.network.FeedFetchResult
 import com.fraggelabs.podde.data.network.ItunesSearchApi
+import com.fraggelabs.podde.data.network.ParsedPodcastFeed
 import com.fraggelabs.podde.data.network.PodcastSearchResult
 import com.fraggelabs.podde.data.network.RssFeedFetcher
 import com.fraggelabs.podde.data.opml.OpmlSubscription
@@ -59,6 +60,14 @@ class PodcastRepository @Inject constructor(
 
     suspend fun searchPodcasts(query: String): List<PodcastSearchResult> =
         itunesSearchApi.searchPodcasts(query)
+
+    suspend fun getPodcastByFeedUrl(feedUrl: String): PodcastEntity? =
+        podcastDao.getByFeedUrl(feedUrl.trim())
+
+    suspend fun fetchFeedPreview(feedUrl: String): ParsedPodcastFeed {
+        val result = rssFeedFetcher.fetch(feedUrl.trim()) as FeedFetchResult.Success
+        return result.feed
+    }
 
     /**
      * Fetches and subscribes to a podcast feed by URL.

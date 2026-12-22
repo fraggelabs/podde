@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material3.AlertDialog
@@ -33,6 +35,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -57,6 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,7 +69,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.designsystem.theme.seedColor
+import com.fraggelabs.podde.data.datastore.AppLanguage
 import com.fraggelabs.podde.data.datastore.AutoDeleteMode
 import com.fraggelabs.podde.data.datastore.AutoDownloadOnSubscribe
 import com.fraggelabs.podde.data.datastore.ColorPreset
@@ -72,8 +79,10 @@ import com.fraggelabs.podde.data.datastore.ThemeMode
 import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
 import com.fraggelabs.podde.data.datastore.UserSettings
 import com.fraggelabs.podde.data.opml.OpmlHandler
+import com.fraggelabs.podde.data.repository.EpisodeRepository
 import com.fraggelabs.podde.data.repository.PodcastRepository
 import com.fraggelabs.podde.data.storage.EpisodeFileManager
+import com.fraggelabs.podde.ui.podcasts.UiText
 import com.fraggelabs.podde.worker.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -92,6 +101,7 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val preferencesDataStore: UserPreferencesDataStore,
     private val podcastRepository: PodcastRepository,
+    private val episodeRepository: EpisodeRepository,
     private val opmlHandler: OpmlHandler,
     private val fileManager: EpisodeFileManager,
     private val workScheduler: WorkScheduler
@@ -110,8 +120,8 @@ class SettingsViewModel @Inject constructor(
     private val _isOpmlBusy = MutableStateFlow(false)
     val isOpmlBusy: StateFlow<Boolean> = _isOpmlBusy.asStateFlow()
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    private val _message = MutableStateFlow<UiText?>(null)
+    val message: StateFlow<UiText?> = _message.asStateFlow()
 
     init {
         refreshStorageUsage()
@@ -123,6 +133,10 @@ class SettingsViewModel @Inject constructor(
                 fileManager.calculateTotalDownloadedBytes()
             }
         }
+    }
+
+    fun setAppLanguage(language: AppLanguage) = viewModelScope.launch {
+        preferencesDataStore.setAppLanguage(language)
     }
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch {
@@ -177,10 +191,19 @@ class SettingsViewModel @Inject constructor(
     fun clearAllDownloads() = viewModelScope.launch {
         workScheduler.clearAllDownloads()
         refreshStorageUsage()
-        _message.value = "All downloads cleared"
+        _message.value = UiText.Res(R.string.feedback_downloads_cleared)
     }
 
-    fun importOpml(uri: Uri) = viewModelScope.launch {
+    fun markAllEpisodesPlayedGlobally() = viewModelScope.launch {
+        val count = episodeRepository.markAllCompletedGlobally()
+        _message.value = if (count > 0) {
+            UiText.Res(R.string.feedback_marked_count_played, listOf(count))
+        } else {
+            UiText.Res(R.string.feedback_all_already_played)
+        }
+    }
+
+    fun importOpml(uri: Uri, uiContext: Context) = viewModelScope.launch {
         if (_isOpmlBusy.value) return@launch
         _isOpmlBusy.value = true
         try {
@@ -190,21 +213,22 @@ class SettingsViewModel @Inject constructor(
                 } ?: emptyList()
             }
             if (subscriptions.isEmpty()) {
-                _message.value = "No podcast feeds found in OPML file"
+                _message.value = UiText.Res(R.string.feedback_opml_empty)
             } else {
                 val summary = podcastRepository.importOpmlSubscriptions(subscriptions)
-                _message.value = buildString {
-                    append("Imported ${summary.importedCount} podcast${if (summary.importedCount == 1) "" else "s"}")
+                val text = buildString {
+                    append(uiContext.getString(R.string.feedback_opml_imported, summary.importedCount))
                     if (summary.alreadySubscribedCount > 0) {
-                        append(" · ${summary.alreadySubscribedCount} existing")
+                        append(uiContext.getString(R.string.feedback_opml_existing, summary.alreadySubscribedCount))
                     }
                     if (summary.failedCount > 0) {
-                        append(" · ${summary.failedCount} failed")
+                        append(uiContext.getString(R.string.feedback_opml_failed, summary.failedCount))
                     }
                 }
+                _message.value = UiText.Dynamic(text)
             }
-        } catch (e: Exception) {
-            _message.value = e.localizedMessage ?: "Failed to import OPML"
+        } catch (_: Exception) {
+            _message.value = UiText.Res(R.string.feedback_opml_import_error)
         } finally {
             _isOpmlBusy.value = false
         }
@@ -220,9 +244,9 @@ class SettingsViewModel @Inject constructor(
                     opmlHandler.export(podcasts, stream)
                 } ?: error("Could not open destination file")
             }
-            _message.value = "Exported ${podcasts.size} podcast${if (podcasts.size == 1) "" else "s"}"
-        } catch (e: Exception) {
-            _message.value = e.localizedMessage ?: "Failed to export OPML"
+            _message.value = UiText.Res(R.string.feedback_opml_exported, listOf(podcasts.size))
+        } catch (_: Exception) {
+            _message.value = UiText.Res(R.string.feedback_opml_export_error)
         } finally {
             _isOpmlBusy.value = false
         }
@@ -231,6 +255,15 @@ class SettingsViewModel @Inject constructor(
     fun consumeMessage() {
         _message.value = null
     }
+}
+
+@StringRes
+private fun ColorPreset.labelRes(): Int = when (this) {
+    ColorPreset.OCEAN -> R.string.preset_ocean
+    ColorPreset.FOREST -> R.string.preset_forest
+    ColorPreset.TERRACOTTA -> R.string.preset_terracotta
+    ColorPreset.VIOLET -> R.string.preset_violet
+    ColorPreset.MONOCHROME -> R.string.preset_monochrome
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -244,12 +277,14 @@ fun SettingsScreen(
     val isOpmlBusy by viewModel.isOpmlBusy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
     var showClearDownloadsDialog by remember { mutableStateOf(false) }
+    var showMarkAllGlobalDialog by remember { mutableStateOf(false) }
 
     val importOpmlLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let(viewModel::importOpml)
+        uri?.let { viewModel.importOpml(it, context) }
     }
 
     val exportOpmlLauncher = rememberLauncherForActivityResult(
@@ -263,8 +298,8 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(message) {
-        message?.let {
-            snackbarHostState.showSnackbar(it)
+        message?.let { msg ->
+            snackbarHostState.showSnackbar(msg.resolve(context))
             viewModel.consumeMessage()
         }
     }
@@ -273,10 +308,13 @@ fun SettingsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back)
+                        )
                     }
                 }
             )
@@ -289,20 +327,37 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // 1. APPEARANCE
+            // 1. APPEARANCE & LANGUAGE
             item {
-                SettingsSectionCard(title = "Appearance") {
+                SettingsSectionCard(title = stringResource(R.string.settings_section_appearance)) {
                     Text(
-                        text = "Theme",
+                        text = stringResource(R.string.settings_language),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     ConnectedToggleRow(
                         options = listOf(
-                            ThemeMode.SYSTEM to "System",
-                            ThemeMode.LIGHT to "Light",
-                            ThemeMode.DARK to "Dark"
+                            AppLanguage.SYSTEM to stringResource(R.string.settings_language_system),
+                            AppLanguage.ENGLISH to stringResource(R.string.settings_language_english),
+                            AppLanguage.SWEDISH to stringResource(R.string.settings_language_swedish)
+                        ),
+                        selected = settings.appLanguage,
+                        onSelect = viewModel::setAppLanguage
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = stringResource(R.string.settings_theme),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    ConnectedToggleRow(
+                        options = listOf(
+                            ThemeMode.SYSTEM to stringResource(R.string.settings_theme_system),
+                            ThemeMode.LIGHT to stringResource(R.string.settings_theme_light),
+                            ThemeMode.DARK to stringResource(R.string.settings_theme_dark)
                         ),
                         selected = settings.themeMode,
                         onSelect = viewModel::setThemeMode
@@ -311,8 +366,8 @@ fun SettingsScreen(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         Spacer(modifier = Modifier.height(14.dp))
                         SettingsSwitchRow(
-                            title = "Dynamic Color",
-                            subtitle = "Match your Android wallpaper palette",
+                            title = stringResource(R.string.settings_dynamic_color_title),
+                            subtitle = stringResource(R.string.settings_dynamic_color_subtitle),
                             checked = settings.useDynamicColor,
                             onCheckedChange = viewModel::setUseDynamicColor
                         )
@@ -321,7 +376,7 @@ fun SettingsScreen(
                     if (!settings.useDynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = "Accent Palette",
+                            text = stringResource(R.string.settings_accent_palette),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -360,7 +415,7 @@ fun SettingsScreen(
                                         if (selected) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Check,
-                                                contentDescription = "Selected",
+                                                contentDescription = null,
                                                 tint = Color.White,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -368,7 +423,7 @@ fun SettingsScreen(
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = preset.label,
+                                        text = stringResource(preset.labelRes()),
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                 }
@@ -380,33 +435,33 @@ fun SettingsScreen(
 
             // 2. DOWNLOADS & STORAGE
             item {
-                SettingsSectionCard(title = "Downloads & Storage") {
+                SettingsSectionCard(title = stringResource(R.string.settings_section_downloads)) {
                     SettingsSwitchRow(
-                        title = "Auto-download new episodes",
-                        subtitle = "Downloads newly published episodes from enabled shows",
+                        title = stringResource(R.string.settings_auto_download_title),
+                        subtitle = stringResource(R.string.settings_auto_download_subtitle),
                         checked = settings.autoDownloadEnabled,
                         onCheckedChange = viewModel::setAutoDownloadEnabled
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
                     SettingsSwitchRow(
-                        title = "Wi-Fi only",
-                        subtitle = "Wait for unmetered Wi-Fi before automatic downloads",
+                        title = stringResource(R.string.settings_wifi_only_title),
+                        subtitle = stringResource(R.string.settings_wifi_only_subtitle),
                         checked = settings.autoDownloadWifiOnly,
                         onCheckedChange = viewModel::setAutoDownloadWifiOnly
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "On new subscription",
+                        text = stringResource(R.string.settings_on_new_subscribe),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     ConnectedToggleRow(
                         options = listOf(
-                            AutoDownloadOnSubscribe.NONE to "None",
-                            AutoDownloadOnSubscribe.LATEST_ONE to "Latest 1"
+                            AutoDownloadOnSubscribe.NONE to stringResource(R.string.settings_option_none),
+                            AutoDownloadOnSubscribe.LATEST_ONE to stringResource(R.string.settings_option_latest_one)
                         ),
                         selected = settings.autoDownloadOnSubscribe,
                         onSelect = viewModel::setAutoDownloadOnSubscribe
@@ -414,16 +469,16 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "Auto-delete after completion",
+                        text = stringResource(R.string.settings_auto_delete),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     ConnectedToggleRow(
                         options = listOf(
-                            AutoDeleteMode.OFF to "Off",
-                            AutoDeleteMode.IMMEDIATE to "Immediately",
-                            AutoDeleteMode.AFTER_24_HOURS to "After 24h"
+                            AutoDeleteMode.OFF to stringResource(R.string.settings_option_off),
+                            AutoDeleteMode.IMMEDIATE to stringResource(R.string.settings_option_immediately),
+                            AutoDeleteMode.AFTER_24_HOURS to stringResource(R.string.settings_option_after_24h)
                         ),
                         selected = settings.autoDeleteMode,
                         onSelect = viewModel::setAutoDeleteMode
@@ -431,13 +486,19 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "Keep latest downloaded per show",
+                        text = stringResource(R.string.settings_keep_latest),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     ConnectedToggleRow(
-                        options = listOf(1 to "1", 3 to "3", 5 to "5", 10 to "10", 0 to "All"),
+                        options = listOf(
+                            1 to "1",
+                            3 to "3",
+                            5 to "5",
+                            10 to "10",
+                            0 to stringResource(R.string.settings_option_all)
+                        ),
                         selected = settings.keepLatestDownloadsPerShow,
                         onSelect = viewModel::setKeepLatestDownloadsPerShow
                     )
@@ -448,14 +509,17 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Local audio storage",
+                                text = stringResource(R.string.settings_local_storage_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "${EpisodeFileManager.formatBytes(downloadedBytes)} used on device",
+                                text = stringResource(
+                                    R.string.settings_local_storage_used,
+                                    EpisodeFileManager.formatBytes(downloadedBytes)
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -464,7 +528,7 @@ fun SettingsScreen(
                             onClick = { showClearDownloadsDialog = true },
                             enabled = downloadedBytes > 0L
                         ) {
-                            Text("Clear All")
+                            Text(stringResource(R.string.action_clear_all))
                         }
                     }
                 }
@@ -472,9 +536,9 @@ fun SettingsScreen(
 
             // 3. PLAYBACK
             item {
-                SettingsSectionCard(title = "Playback") {
+                SettingsSectionCard(title = stringResource(R.string.settings_section_playback)) {
                     Text(
-                        text = "Skip Back",
+                        text = stringResource(R.string.settings_skip_back),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -487,7 +551,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "Skip Forward",
+                        text = stringResource(R.string.settings_skip_forward),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -502,26 +566,31 @@ fun SettingsScreen(
 
             // 4. SMART PLAYLISTS
             item {
-                SettingsSectionCard(title = "Smart Playlists") {
+                SettingsSectionCard(title = stringResource(R.string.settings_section_playlists)) {
                     Text(
-                        text = "New Releases Window",
+                        text = stringResource(R.string.settings_new_releases_window),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     ConnectedToggleRow(
-                        options = listOf(7 to "7d", 14 to "14d", 30 to "30d", 0 to "All"),
+                        options = listOf(
+                            7 to "7d",
+                            14 to "14d",
+                            30 to "30d",
+                            0 to stringResource(R.string.settings_option_all)
+                        ),
                         selected = settings.newReleasesWindowDays,
                         onSelect = viewModel::setNewReleasesWindowDays
                     )
                 }
             }
 
-            // 5. LIBRARY BACKUP (OPML)
+            // 5. LIBRARY BACKUP & MIGRATION (OPML + Mark All Played)
             item {
-                SettingsSectionCard(title = "Library Backup") {
+                SettingsSectionCard(title = stringResource(R.string.settings_section_backup)) {
                     Text(
-                        text = "Migrate your podcast subscriptions cleanly with standard OPML files. Importing never auto-downloads back catalogs.",
+                        text = stringResource(R.string.settings_backup_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -533,7 +602,7 @@ fun SettingsScreen(
                         ) {
                             LoadingIndicator(modifier = Modifier.size(30.dp))
                             Text(
-                                text = "Processing OPML subscriptions...",
+                                text = stringResource(R.string.settings_opml_busy),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -552,7 +621,11 @@ fun SettingsScreen(
                             ) {
                                 Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Import OPML")
+                                Text(
+                                    text = stringResource(R.string.action_import_opml),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                             OutlinedButton(
                                 onClick = { exportOpmlLauncher.launch("podde-subscriptions.opml") },
@@ -560,8 +633,38 @@ fun SettingsScreen(
                             ) {
                                 Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Export OPML")
+                                Text(
+                                    text = stringResource(R.string.action_export_opml),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_mark_all_global_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_mark_all_global_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        FilledTonalButton(onClick = { showMarkAllGlobalDialog = true }) {
+                            Icon(Icons.Rounded.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -572,9 +675,14 @@ fun SettingsScreen(
     if (showClearDownloadsDialog) {
         AlertDialog(
             onDismissRequest = { showClearDownloadsDialog = false },
-            title = { Text("Clear all downloads?") },
+            title = { Text(stringResource(R.string.dialog_clear_downloads_title)) },
             text = {
-                Text("This deletes ${EpisodeFileManager.formatBytes(downloadedBytes)} of offline audio files. Your subscriptions and listening progress stay intact.")
+                Text(
+                    stringResource(
+                        R.string.dialog_clear_downloads_body,
+                        EpisodeFileManager.formatBytes(downloadedBytes)
+                    )
+                )
             },
             confirmButton = {
                 TextButton(
@@ -583,12 +691,38 @@ fun SettingsScreen(
                         viewModel.clearAllDownloads()
                     }
                 ) {
-                    Text("Clear", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        text = stringResource(R.string.action_clear),
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearDownloadsDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
+    if (showMarkAllGlobalDialog) {
+        AlertDialog(
+            onDismissRequest = { showMarkAllGlobalDialog = false },
+            title = { Text(stringResource(R.string.dialog_mark_all_played_title)) },
+            text = { Text(stringResource(R.string.dialog_mark_all_played_global_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showMarkAllGlobalDialog = false
+                        viewModel.markAllEpisodesPlayedGlobally()
+                    }
+                ) {
+                    Text(stringResource(R.string.action_mark_all_played))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMarkAllGlobalDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )

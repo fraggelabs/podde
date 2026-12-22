@@ -22,6 +22,7 @@ class UserPreferencesDataStore @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private object Keys {
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val COLOR_PRESET = stringPreferencesKey("color_preset")
@@ -38,6 +39,7 @@ class UserPreferencesDataStore @Inject constructor(
 
     val settings: Flow<UserSettings> = context.poddeDataStore.data.map { prefs ->
         UserSettings(
+            appLanguage = prefs[Keys.APP_LANGUAGE]?.let { enumOrDefault(it, AppLanguage.SYSTEM) } ?: AppLanguage.SYSTEM,
             themeMode = prefs[Keys.THEME_MODE]?.let { enumOrDefault(it, ThemeMode.SYSTEM) } ?: ThemeMode.SYSTEM,
             useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: true,
             colorPreset = prefs[Keys.COLOR_PRESET]?.let { enumOrDefault(it, ColorPreset.OCEAN) } ?: ColorPreset.OCEAN,
@@ -55,6 +57,10 @@ class UserPreferencesDataStore @Inject constructor(
             skipForwardSeconds = prefs[Keys.SKIP_FORWARD_SECONDS] ?: 30,
             playbackSpeed = prefs[Keys.PLAYBACK_SPEED] ?: 1.0f
         )
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        context.poddeDataStore.edit { it[Keys.APP_LANGUAGE] = language.name }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {

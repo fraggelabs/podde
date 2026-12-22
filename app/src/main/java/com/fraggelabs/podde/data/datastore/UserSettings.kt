@@ -6,6 +6,12 @@ enum class ThemeMode {
     DARK
 }
 
+enum class AppLanguage(val tag: String) {
+    SYSTEM(""),
+    ENGLISH("en"),
+    SWEDISH("sv")
+}
+
 enum class ColorPreset(val label: String) {
     OCEAN("Ocean"),
     FOREST("Forest"),
@@ -26,6 +32,7 @@ enum class AutoDeleteMode {
 }
 
 data class UserSettings(
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val useDynamicColor: Boolean = true,
     val colorPreset: ColorPreset = ColorPreset.OCEAN,

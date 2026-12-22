@@ -1,15 +1,14 @@
 package com.fraggelabs.podde.core.common
 
+import android.content.Context
+import com.fraggelabs.podde.R
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 object TimeFormatters {
-    private val shortDateFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
-    private val fullDateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
 
     fun formatDurationHuman(durationMs: Long): String {
         if (durationMs <= 0L) return ""
@@ -36,26 +35,39 @@ object TimeFormatters {
         }
     }
 
-    fun formatRemainingHuman(durationMs: Long, positionMs: Long): String {
+    fun formatRemainingHuman(
+        context: Context,
+        durationMs: Long,
+        positionMs: Long
+    ): String {
         if (durationMs <= 0L) return ""
         val remaining = (durationMs - positionMs).coerceAtLeast(0L)
-        if (remaining <= 0L) return "Played"
+        if (remaining <= 0L) return context.getString(R.string.duration_played)
         val formatted = formatDurationHuman(remaining)
-        return if (positionMs >= 5_000L) "$formatted left" else formatted
+        return if (positionMs >= 5_000L) {
+            context.getString(R.string.duration_left, formatted)
+        } else {
+            formatted
+        }
     }
 
-    fun formatPublishedDate(epochMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+    fun formatPublishedDate(
+        context: Context,
+        epochMs: Long,
+        nowMs: Long = System.currentTimeMillis()
+    ): String {
         if (epochMs <= 0L) return ""
+        val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
         val zone = ZoneId.systemDefault()
         val pubDate = Instant.ofEpochMilli(epochMs).atZone(zone).toLocalDate()
         val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
         val daysBetween = ChronoUnit.DAYS.between(pubDate, today)
         return when {
-            daysBetween == 0L -> "Today"
-            daysBetween == 1L -> "Yesterday"
-            daysBetween in 2L..6L -> "${daysBetween}d ago"
-            pubDate.year == today.year -> pubDate.format(shortDateFormatter)
-            else -> pubDate.format(fullDateFormatter)
+            daysBetween == 0L -> context.getString(R.string.date_today)
+            daysBetween == 1L -> context.getString(R.string.date_yesterday)
+            daysBetween in 2L..6L -> context.getString(R.string.date_days_ago, daysBetween)
+            pubDate.year == today.year -> pubDate.format(DateTimeFormatter.ofPattern("MMM d", locale))
+            else -> pubDate.format(DateTimeFormatter.ofPattern("MMM d, yyyy", locale))
         }
     }
 

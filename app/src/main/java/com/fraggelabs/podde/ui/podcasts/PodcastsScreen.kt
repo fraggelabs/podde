@@ -61,11 +61,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.database.model.PodcastWithStats
 import com.fraggelabs.podde.core.designsystem.components.ArtworkImage
 import com.fraggelabs.podde.data.network.PodcastSearchResult
@@ -74,6 +77,7 @@ import com.fraggelabs.podde.data.network.PodcastSearchResult
 @Composable
 fun PodcastsScreen(
     onOpenPodcast: (Long) -> Unit,
+    onPreviewPodcast: (PodcastSearchResult) -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: PodcastsViewModel = hiltViewModel()
 ) {
@@ -82,10 +86,11 @@ fun PodcastsScreen(
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val context = LocalContext.current
 
     LaunchedEffect(uiState.message) {
-        uiState.message?.let {
-            snackbarHostState.showSnackbar(it)
+        uiState.message?.let { msg ->
+            snackbarHostState.showSnackbar(msg.resolve(context))
             viewModel.consumeMessage()
         }
     }
@@ -97,7 +102,7 @@ fun PodcastsScreen(
             LargeTopAppBar(
                 title = {
                     Text(
-                        text = "Podcasts",
+                        text = stringResource(R.string.nav_podcasts),
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -105,13 +110,13 @@ fun PodcastsScreen(
                     FilledTonalIconButton(onClick = { showAddSheet = true }) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
-                            contentDescription = "Add podcast"
+                            contentDescription = stringResource(R.string.cd_add_podcast)
                         )
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
-                            contentDescription = "Settings"
+                            contentDescription = stringResource(R.string.cd_settings)
                         )
                     }
                 },
@@ -155,6 +160,10 @@ fun PodcastsScreen(
             state = addState,
             onQueryChanged = viewModel::onQueryChanged,
             onClearQuery = viewModel::clearSearch,
+            onPreviewResult = { result ->
+                showAddSheet = false
+                onPreviewPodcast(result)
+            },
             onSubscribe = { url, artwork ->
                 viewModel.subscribeToFeed(url, artwork)
             },
@@ -255,13 +264,13 @@ private fun EmptyPodcastsState(
         }
         Spacer(modifier = Modifier.height(20.dp))
         Text(
-            text = "Your library is quiet",
+            text = stringResource(R.string.empty_podcasts_title),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Search for a show or paste an RSS feed link to start building your private offline library.",
+            text = stringResource(R.string.empty_podcasts_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -269,7 +278,7 @@ private fun EmptyPodcastsState(
         Button(onClick = onAddClick) {
             Icon(Icons.Rounded.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Add Podcast")
+            Text(stringResource(R.string.add_podcast_title))
         }
     }
 }
@@ -280,10 +289,12 @@ private fun AddPodcastSheet(
     state: AddPodcastUiState,
     onQueryChanged: (String) -> Unit,
     onClearQuery: () -> Unit,
+    onPreviewResult: (PodcastSearchResult) -> Unit,
     onSubscribe: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -297,7 +308,7 @@ private fun AddPodcastSheet(
                 .padding(bottom = 28.dp)
         ) {
             Text(
-                text = "Add Podcast",
+                text = stringResource(R.string.add_podcast_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -307,7 +318,7 @@ private fun AddPodcastSheet(
                 onValueChange = onQueryChanged,
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp),
-                placeholder = { Text("Search podcasts or paste RSS URL") },
+                placeholder = { Text(stringResource(R.string.add_podcast_placeholder)) },
                 leadingIcon = {
                     Icon(
                         imageVector = if (state.isDirectUrl) Icons.Rounded.RssFeed else Icons.Rounded.Search,
@@ -317,7 +328,7 @@ private fun AddPodcastSheet(
                 trailingIcon = {
                     if (state.query.isNotEmpty()) {
                         IconButton(onClick = onClearQuery) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cd_clear))
                         }
                     }
                 },
@@ -327,7 +338,7 @@ private fun AddPodcastSheet(
             state.error?.let { err ->
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = err,
+                    text = err.resolve(context),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -343,6 +354,18 @@ private fun AddPodcastSheet(
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        onClick = {
+                            onPreviewResult(
+                                PodcastSearchResult(
+                                    collectionId = 0L,
+                                    title = trimmed,
+                                    author = "",
+                                    feedUrl = trimmed,
+                                    artworkUrl = "",
+                                    primaryGenre = ""
+                                )
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -357,7 +380,7 @@ private fun AddPodcastSheet(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Direct RSS Feed",
+                                    text = stringResource(R.string.add_podcast_direct_rss),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -377,7 +400,11 @@ private fun AddPodcastSheet(
                                     onClick = { onSubscribe(trimmed, "") },
                                     enabled = !isSubscribed
                                 ) {
-                                    Text(if (isSubscribed) "Added" else "Subscribe")
+                                    Text(
+                                        stringResource(
+                                            if (isSubscribed) R.string.action_added else R.string.action_subscribe
+                                        )
+                                    )
                                 }
                             }
                         }
@@ -405,6 +432,7 @@ private fun AddPodcastSheet(
                                 result = result,
                                 isSubscribed = result.feedUrl in state.subscribedFeedUrls,
                                 isSubscribing = result.feedUrl in state.subscribingFeedUrls,
+                                onOpenPreview = { onPreviewResult(result) },
                                 onSubscribe = { onSubscribe(result.feedUrl, result.artworkUrl) }
                             )
                         }
@@ -412,7 +440,7 @@ private fun AddPodcastSheet(
                 }
                 else -> {
                     Text(
-                        text = "Powered by iTunes Search API & direct RSS/Atom feeds. No account required.",
+                        text = stringResource(R.string.add_podcast_footer),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 12.dp)
@@ -429,11 +457,13 @@ private fun SearchResultRow(
     result: PodcastSearchResult,
     isSubscribed: Boolean,
     isSubscribing: Boolean,
+    onOpenPreview: () -> Unit,
     onSubscribe: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        onClick = onOpenPreview,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -485,7 +515,7 @@ private fun SearchResultRow(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = "Subscribed",
+                            contentDescription = stringResource(R.string.action_subscribed),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(20.dp)
                         )
@@ -496,7 +526,7 @@ private fun SearchResultRow(
                         onClick = onSubscribe,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
-                        Text("Add")
+                        Text(stringResource(R.string.action_add))
                     }
                 }
             }

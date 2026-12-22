@@ -64,10 +64,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.common.TimeFormatters
 import com.fraggelabs.podde.core.designsystem.components.ArtworkImage
 import com.fraggelabs.podde.core.designsystem.components.WavySeekBar
@@ -157,7 +160,7 @@ fun NowPlayingScreen(
                 IconButton(onClick = onCollapse) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Minimize player",
+                        contentDescription = stringResource(R.string.cd_minimize_player),
                         modifier = Modifier.size(30.dp)
                     )
                 }
@@ -202,8 +205,9 @@ fun NowPlayingScreen(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(6.dp))
+            val context = LocalContext.current
             Text(
-                text = TimeFormatters.formatPublishedDate(episode.episode.publishedAt),
+                text = TimeFormatters.formatPublishedDate(context, episode.episode.publishedAt),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -232,7 +236,7 @@ fun NowPlayingScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
                             imageVector = Icons.Rounded.Replay,
-                            contentDescription = "Skip back ${state.skipBackSeconds} seconds",
+                            contentDescription = stringResource(R.string.cd_skip_back, state.skipBackSeconds),
                             modifier = Modifier.size(22.dp)
                         )
                         Text(
@@ -260,7 +264,9 @@ fun NowPlayingScreen(
                         } else {
                             Icon(
                                 imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (state.isPlaying) "Pause" else "Play",
+                                contentDescription = stringResource(
+                                    if (state.isPlaying) R.string.action_pause else R.string.action_play
+                                ),
                                 modifier = Modifier.size(38.dp)
                             )
                         }
@@ -274,7 +280,7 @@ fun NowPlayingScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
                             imageVector = Icons.Rounded.Replay,
-                            contentDescription = "Skip forward ${state.skipForwardSeconds} seconds",
+                            contentDescription = stringResource(R.string.cd_skip_forward, state.skipForwardSeconds),
                             modifier = Modifier
                                 .size(22.dp)
                                 .graphicsLayer { scaleX = -1f }
@@ -322,11 +328,11 @@ fun NowPlayingScreen(
                         selected = state.sleepTimer.isActive,
                         onClick = { showSleepSheet = true }
                     ) {
-                        Icon(Icons.Rounded.Bedtime, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Bedtime, contentDescription = stringResource(R.string.player_sleep_title), modifier = Modifier.size(18.dp))
                         if (state.sleepTimer.isActive) {
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = formatSleepPill(state.sleepTimer),
+                                text = formatSleepPill(state.sleepTimer, stringResource(R.string.player_sleep_end_pill)),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -338,10 +344,10 @@ fun NowPlayingScreen(
                         selected = false,
                         onClick = { showNotesSheet = true }
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.Notes, contentDescription = "Show notes", modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Rounded.Notes, contentDescription = stringResource(R.string.player_show_notes_title), modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Notes",
+                            text = stringResource(R.string.player_notes),
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -354,7 +360,7 @@ fun NowPlayingScreen(
                             onOpenQueue()
                         }
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Up Next", modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = stringResource(R.string.nav_up_next), modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -454,7 +460,7 @@ private fun PlaybackSpeedSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Playback Speed",
+                    text = stringResource(R.string.player_speed_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -528,7 +534,7 @@ private fun SleepTimerSheet(
                 .padding(bottom = 32.dp)
         ) {
             Text(
-                text = "Sleep Timer",
+                text = stringResource(R.string.player_sleep_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -545,17 +551,19 @@ private fun SleepTimerSheet(
                         modifier = Modifier.padding(18.dp)
                     ) {
                         Text(
-                            text = when {
-                                sleepTimer.isFadingOut -> "Fading out gently..."
-                                sleepTimer.mode == SleepTimerMode.END_OF_EPISODE -> "Stopping at end of episode"
-                                else -> "Pausing in"
-                            },
+                            text = stringResource(
+                                when {
+                                    sleepTimer.isFadingOut -> R.string.player_sleep_fading
+                                    sleepTimer.mode == SleepTimerMode.END_OF_EPISODE -> R.string.player_sleep_end_of_ep_status
+                                    else -> R.string.player_sleep_pausing_in
+                                }
+                            ),
                             style = MaterialTheme.typography.labelLarge
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = if (sleepTimer.remainingMs == Long.MAX_VALUE) {
-                                "End of episode"
+                                stringResource(R.string.player_sleep_end_of_ep)
                             } else {
                                 TimeFormatters.formatTimestamp(sleepTimer.remainingMs)
                             },
@@ -567,12 +575,12 @@ private fun SleepTimerSheet(
                             Button(onClick = onExtend5Min) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("5 min")
+                                Text(stringResource(R.string.player_sleep_plus_5))
                             }
                             OutlinedButton(onClick = onCancel) {
                                 Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Turn Off")
+                                Text(stringResource(R.string.player_sleep_turn_off))
                             }
                         }
                     }
@@ -600,11 +608,11 @@ private fun SleepTimerSheet(
             ) {
                 Icon(Icons.Rounded.Bedtime, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("End of current episode")
+                Text(stringResource(R.string.player_sleep_end_of_ep))
             }
 
             Text(
-                text = "Audio gently fades out over the final 10 seconds before pausing.",
+                text = stringResource(R.string.player_sleep_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -643,7 +651,7 @@ private fun ShowNotesSheet(
                 .padding(bottom = 32.dp)
         ) {
             Text(
-                text = "Show Notes",
+                text = stringResource(R.string.player_show_notes_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -661,7 +669,7 @@ private fun ShowNotesSheet(
             ) {
                 if (annotated.isEmpty()) {
                     Text(
-                        text = "No show notes available for this episode.",
+                        text = stringResource(R.string.player_no_show_notes),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -686,7 +694,7 @@ private fun formatSpeedLabel(speed: Float): String {
     }
 }
 
-private fun formatSleepPill(state: SleepTimerState): String = when {
-    state.mode == SleepTimerMode.END_OF_EPISODE && state.remainingMs == Long.MAX_VALUE -> "End"
+private fun formatSleepPill(state: SleepTimerState, endLabel: String): String = when {
+    state.mode == SleepTimerMode.END_OF_EPISODE && state.remainingMs == Long.MAX_VALUE -> endLabel
     else -> TimeFormatters.formatTimestamp(state.remainingMs)
 }

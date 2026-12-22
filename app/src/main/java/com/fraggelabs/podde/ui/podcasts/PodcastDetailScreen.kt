@@ -18,10 +18,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RemoveDone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
@@ -50,11 +52,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.common.TimeFormatters
 import com.fraggelabs.podde.core.database.model.EpisodeWithPodcast
 import com.fraggelabs.podde.core.designsystem.components.ArtworkImage
@@ -71,12 +76,15 @@ fun PodcastDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val downloadProgress by viewModel.downloadProgress.collectAsStateWithLifecycle()
+    var showOverflowMenu by remember { mutableStateOf(false) }
     var showUnsubscribeDialog by remember { mutableStateOf(false) }
+    var showMarkAllPlayedDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     LaunchedEffect(uiState.message) {
-        uiState.message?.let {
-            snackbarHostState.showSnackbar(it)
+        uiState.message?.let { msg ->
+            snackbarHostState.showSnackbar(msg.resolve(context))
             viewModel.consumeMessage()
         }
     }
@@ -94,15 +102,64 @@ fun PodcastDetailScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back)
+                        )
                     }
                 },
                 actions = {
                     IconButton(onClick = viewModel::refresh) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh feed")
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = stringResource(R.string.cd_refresh_feed)
+                        )
                     }
-                    IconButton(onClick = { showUnsubscribeDialog = true }) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Unsubscribe")
+                    IconButton(onClick = { showOverflowMenu = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = stringResource(R.string.cd_more_options)
+                        )
+                        DropdownMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_mark_all_played)) },
+                                leadingIcon = { Icon(Icons.Rounded.DoneAll, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showMarkAllPlayedDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_mark_all_unplayed)) },
+                                leadingIcon = { Icon(Icons.Rounded.RemoveDone, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    viewModel.markAllUnplayed()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.cd_unsubscribe),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showUnsubscribeDialog = true
+                                }
+                            )
+                        }
                     }
                 }
             )
@@ -169,7 +226,11 @@ fun PodcastDetailScreen(
                                         onClick = { expanded = !expanded },
                                         contentPadding = PaddingValues(0.dp)
                                     ) {
-                                        Text(if (expanded) "Show less" else "Read more")
+                                        Text(
+                                            stringResource(
+                                                if (expanded) R.string.action_show_less else R.string.action_read_more
+                                            )
+                                        )
                                     }
                                 }
                             }
@@ -185,12 +246,12 @@ fun PodcastDetailScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Auto-download new episodes",
+                                            text = stringResource(R.string.podcast_auto_download_title),
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Medium
                                         )
                                         Text(
-                                            text = "Only downloads episodes released after subscribing",
+                                            text = stringResource(R.string.podcast_auto_download_subtitle),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -228,7 +289,7 @@ fun PodcastDetailScreen(
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Text(
-                                            text = "${filter.label} ($count)",
+                                            text = "${stringResource(filter.labelRes)} ($count)",
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -251,6 +312,9 @@ fun PodcastDetailScreen(
                         onPlayLast = { viewModel.addPlayLast(item.episode.id) },
                         onToggleCompleted = {
                             viewModel.markCompleted(item.episode.id, !item.episode.isCompleted)
+                        },
+                        onMarkOlderPlayed = {
+                            viewModel.markOlderPlayed(item.episode.publishedAt)
                         }
                     )
                 }
@@ -258,11 +322,48 @@ fun PodcastDetailScreen(
         }
     }
 
+    if (showMarkAllPlayedDialog) {
+        AlertDialog(
+            onDismissRequest = { showMarkAllPlayedDialog = false },
+            title = { Text(stringResource(R.string.dialog_mark_all_played_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.dialog_mark_all_played_show_body,
+                        uiState.podcast?.title.orEmpty()
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showMarkAllPlayedDialog = false
+                        viewModel.markAllPlayed()
+                    }
+                ) {
+                    Text(stringResource(R.string.action_mark_all_played))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMarkAllPlayedDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
     if (showUnsubscribeDialog) {
         AlertDialog(
             onDismissRequest = { showUnsubscribeDialog = false },
-            title = { Text("Unsubscribe?") },
-            text = { Text("This removes ${uiState.podcast?.title ?: "this podcast"} and its local episode history from your device.") },
+            title = { Text(stringResource(R.string.dialog_unsubscribe_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.dialog_unsubscribe_body,
+                        uiState.podcast?.title.orEmpty()
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -270,12 +371,15 @@ fun PodcastDetailScreen(
                         viewModel.unsubscribe(onBack)
                     }
                 ) {
-                    Text("Unsubscribe", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        text = stringResource(R.string.cd_unsubscribe),
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showUnsubscribeDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -292,13 +396,17 @@ private fun PodcastEpisodeRow(
     onDeleteDownloadClick: () -> Unit,
     onPlayNext: () -> Unit,
     onPlayLast: () -> Unit,
-    onToggleCompleted: () -> Unit
+    onToggleCompleted: () -> Unit,
+    onMarkOlderPlayed: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val ep = item.episode
-    val dateLabel = remember(ep.publishedAt) { TimeFormatters.formatPublishedDate(ep.publishedAt) }
-    val durationLabel = remember(ep.durationMs, ep.playbackPositionMs) {
-        TimeFormatters.formatRemainingHuman(ep.durationMs, ep.playbackPositionMs)
+    val context = LocalContext.current
+    val dateLabel = remember(ep.publishedAt, context) {
+        TimeFormatters.formatPublishedDate(context, ep.publishedAt)
+    }
+    val durationLabel = remember(ep.durationMs, ep.playbackPositionMs, context) {
+        TimeFormatters.formatRemainingHuman(context, ep.durationMs, ep.playbackPositionMs)
     }
 
     Surface(
@@ -337,7 +445,7 @@ private fun PodcastEpisodeRow(
                     if (ep.isCompleted) {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = "Played",
+                            contentDescription = stringResource(R.string.duration_played),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(15.dp)
                         )
@@ -366,34 +474,52 @@ private fun PodcastEpisodeRow(
             FilledTonalIconButton(onClick = onPlayClick) {
                 Icon(
                     imageVector = if (isCurrentlyPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (isCurrentlyPlaying) "Pause" else "Play"
+                    contentDescription = stringResource(
+                        if (isCurrentlyPlaying) R.string.action_pause else R.string.action_play
+                    )
                 )
             }
             IconButton(onClick = { menuExpanded = true }) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = "Episode actions")
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(R.string.cd_more_options)
+                )
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Play Next") },
+                        text = { Text(stringResource(R.string.action_play_next)) },
                         onClick = {
                             menuExpanded = false
                             onPlayNext()
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Play Last") },
+                        text = { Text(stringResource(R.string.action_play_last)) },
                         onClick = {
                             menuExpanded = false
                             onPlayLast()
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text(if (ep.isCompleted) "Mark Unplayed" else "Mark Played") },
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (ep.isCompleted) R.string.action_mark_unplayed else R.string.action_mark_played
+                                )
+                            )
+                        },
                         onClick = {
                             menuExpanded = false
                             onToggleCompleted()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_mark_older_played)) },
+                        onClick = {
+                            menuExpanded = false
+                            onMarkOlderPlayed()
                         }
                     )
                 }

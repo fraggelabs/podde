@@ -1,13 +1,16 @@
 package com.fraggelabs.podde.ui.playlists
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.database.model.EpisodeWithPodcast
 import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
 import com.fraggelabs.podde.data.repository.EpisodeRepository
 import com.fraggelabs.podde.data.repository.PodcastRepository
 import com.fraggelabs.podde.data.repository.QueueRepository
 import com.fraggelabs.podde.data.storage.DownloadProgressStore
+import com.fraggelabs.podde.ui.podcasts.UiText
 import com.fraggelabs.podde.worker.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,9 +25,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class SmartPlaylistTab(val label: String) {
-    NEW_RELEASES("New Releases"),
-    IN_PROGRESS("In Progress")
+enum class SmartPlaylistTab(@StringRes val labelRes: Int) {
+    NEW_RELEASES(R.string.tab_new_releases),
+    IN_PROGRESS(R.string.tab_in_progress)
 }
 
 sealed interface FiltersUndoAction {
@@ -33,7 +36,7 @@ sealed interface FiltersUndoAction {
 }
 
 data class FiltersFeedback(
-    val message: String,
+    val message: UiText,
     val undoAction: FiltersUndoAction? = null
 )
 
@@ -97,13 +100,15 @@ class FiltersViewModel @Inject constructor(
             isRefreshing.value = true
             try {
                 val newIds = podcastRepository.refreshAllPodcasts()
-                if (newIds.isNotEmpty()) {
+                if (newIds.size == 1) {
+                    feedback.value = FiltersFeedback(UiText.Res(R.string.feedback_new_episode_one))
+                } else if (newIds.size > 1) {
                     feedback.value = FiltersFeedback(
-                        "${newIds.size} new episode${if (newIds.size == 1) "" else "s"}"
+                        UiText.Res(R.string.feedback_new_episodes_many, listOf(newIds.size))
                     )
                 }
             } catch (_: Exception) {
-                feedback.value = FiltersFeedback("Refresh failed")
+                feedback.value = FiltersFeedback(UiText.Res(R.string.feedback_refresh_failed))
             }
             isRefreshing.value = false
         }
@@ -112,14 +117,14 @@ class FiltersViewModel @Inject constructor(
     fun addPlayNext(episodeId: Long) {
         viewModelScope.launch {
             queueRepository.addPlayNext(episodeId)
-            feedback.value = FiltersFeedback("Added to Play Next")
+            feedback.value = FiltersFeedback(UiText.Res(R.string.feedback_added_play_next))
         }
     }
 
     fun addPlayLast(episodeId: Long) {
         viewModelScope.launch {
             queueRepository.addPlayLast(episodeId)
-            feedback.value = FiltersFeedback("Added to Play Last")
+            feedback.value = FiltersFeedback(UiText.Res(R.string.feedback_added_play_last))
         }
     }
 
@@ -128,7 +133,7 @@ class FiltersViewModel @Inject constructor(
             episodeRepository.markCompleted(episodeId, true)
             queueRepository.removeFromQueue(episodeId)
             feedback.value = FiltersFeedback(
-                message = "Marked as played",
+                message = UiText.Res(R.string.feedback_marked_played),
                 undoAction = FiltersUndoAction.UndoMarkPlayed(episodeId)
             )
         }
@@ -138,7 +143,7 @@ class FiltersViewModel @Inject constructor(
         viewModelScope.launch {
             episodeRepository.setArchived(episodeId, true)
             feedback.value = FiltersFeedback(
-                message = "Archived",
+                message = UiText.Res(R.string.feedback_archived),
                 undoAction = FiltersUndoAction.UndoArchive(episodeId)
             )
         }
@@ -147,14 +152,14 @@ class FiltersViewModel @Inject constructor(
     fun downloadEpisode(episodeId: Long) {
         viewModelScope.launch {
             workScheduler.enqueueManualDownload(episodeId)
-            feedback.value = FiltersFeedback("Downloading episode")
+            feedback.value = FiltersFeedback(UiText.Res(R.string.feedback_downloading))
         }
     }
 
     fun deleteDownload(episodeId: Long) {
         viewModelScope.launch {
             workScheduler.deleteDownload(episodeId)
-            feedback.value = FiltersFeedback("Download removed")
+            feedback.value = FiltersFeedback(UiText.Res(R.string.feedback_download_removed))
         }
     }
 

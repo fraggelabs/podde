@@ -1,8 +1,10 @@
 package com.fraggelabs.podde.ui.podcasts
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.database.entity.DownloadStatus
 import com.fraggelabs.podde.core.database.entity.PodcastEntity
 import com.fraggelabs.podde.core.database.model.EpisodeWithPodcast
@@ -20,10 +22,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class PodcastEpisodeFilter(val label: String) {
-    ALL("All"),
-    UNPLAYED("Unplayed"),
-    DOWNLOADED("Downloaded")
+enum class PodcastEpisodeFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.filter_all),
+    UNPLAYED(R.string.filter_unplayed),
+    DOWNLOADED(R.string.filter_downloaded)
 }
 
 data class PodcastDetailUiState(
@@ -34,7 +36,7 @@ data class PodcastDetailUiState(
     val selectedFilter: PodcastEpisodeFilter = PodcastEpisodeFilter.ALL,
     val episodes: List<EpisodeWithPodcast> = emptyList(),
     val isRefreshing: Boolean = false,
-    val message: String? = null
+    val message: UiText? = null
 )
 
 @HiltViewModel
@@ -50,7 +52,7 @@ class PodcastDetailViewModel @Inject constructor(
     private val podcastId: Long = checkNotNull(savedStateHandle["podcastId"])
     private val selectedFilter = MutableStateFlow(PodcastEpisodeFilter.ALL)
     private val isRefreshing = MutableStateFlow(false)
-    private val message = MutableStateFlow<String?>(null)
+    private val message = MutableStateFlow<UiText?>(null)
 
     val downloadProgress: StateFlow<Map<Long, Float>> = downloadProgressStore.progressByEpisodeId
 
@@ -94,11 +96,13 @@ class PodcastDetailViewModel @Inject constructor(
             isRefreshing.value = true
             try {
                 val newIds = podcastRepository.refreshPodcast(podcastId)
-                if (newIds.isNotEmpty()) {
-                    message.value = "${newIds.size} new episode${if (newIds.size == 1) "" else "s"}"
+                if (newIds.size == 1) {
+                    message.value = UiText.Res(R.string.feedback_new_episode_one)
+                } else if (newIds.size > 1) {
+                    message.value = UiText.Res(R.string.feedback_new_episodes_many, listOf(newIds.size))
                 }
             } catch (_: Exception) {
-                message.value = "Refresh failed"
+                message.value = UiText.Res(R.string.feedback_refresh_failed)
             }
             isRefreshing.value = false
         }
@@ -113,35 +117,68 @@ class PodcastDetailViewModel @Inject constructor(
     fun downloadEpisode(episodeId: Long) {
         viewModelScope.launch {
             workScheduler.enqueueManualDownload(episodeId)
-            message.value = "Downloading episode"
+            message.value = UiText.Res(R.string.feedback_downloading)
         }
     }
 
     fun deleteDownload(episodeId: Long) {
         viewModelScope.launch {
             workScheduler.deleteDownload(episodeId)
-            message.value = "Download removed"
+            message.value = UiText.Res(R.string.feedback_download_removed)
         }
     }
 
     fun addPlayNext(episodeId: Long) {
         viewModelScope.launch {
             queueRepository.addPlayNext(episodeId)
-            message.value = "Added to Play Next"
+            message.value = UiText.Res(R.string.feedback_added_play_next)
         }
     }
 
     fun addPlayLast(episodeId: Long) {
         viewModelScope.launch {
             queueRepository.addPlayLast(episodeId)
-            message.value = "Added to Play Last"
+            message.value = UiText.Res(R.string.feedback_added_play_last)
         }
     }
 
     fun markCompleted(episodeId: Long, completed: Boolean) {
         viewModelScope.launch {
             episodeRepository.markCompleted(episodeId, completed)
-            message.value = if (completed) "Marked as played" else "Marked as unplayed"
+            message.value = UiText.Res(
+                if (completed) R.string.feedback_marked_played else R.string.feedback_marked_unplayed
+            )
+        }
+    }
+
+    fun markAllPlayed() {
+        viewModelScope.launch {
+            val count = episodeRepository.markAllCompletedForPodcast(podcastId)
+            message.value = if (count > 0) {
+                UiText.Res(R.string.feedback_marked_count_played, listOf(count))
+            } else {
+                UiText.Res(R.string.feedback_all_already_played)
+            }
+        }
+    }
+
+    fun markAllUnplayed() {
+        viewModelScope.launch {
+            val count = episodeRepository.markAllUnplayedForPodcast(podcastId)
+            if (count > 0) {
+                message.value = UiText.Res(R.string.feedback_marked_count_unplayed, listOf(count))
+            }
+        }
+    }
+
+    fun markOlderPlayed(upToPublishedAt: Long) {
+        viewModelScope.launch {
+            val count = episodeRepository.markOlderCompletedForPodcast(podcastId, upToPublishedAt)
+            message.value = if (count > 0) {
+                UiText.Res(R.string.feedback_marked_count_played, listOf(count))
+            } else {
+                UiText.Res(R.string.feedback_all_already_played)
+            }
         }
     }
 

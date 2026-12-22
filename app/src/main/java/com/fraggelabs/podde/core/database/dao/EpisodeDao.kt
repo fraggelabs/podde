@@ -168,6 +168,55 @@ interface EpisodeDao {
     )
     suspend fun setCompleted(episodeId: Long, completed: Boolean, completedAt: Long?)
 
+    @Query(
+        """
+        UPDATE episodes
+        SET isCompleted = 1,
+            completedAt = COALESCE(completedAt, :completedAt),
+            playbackPositionMs = 0
+        WHERE podcastId = :podcastId AND isCompleted = 0
+        """
+    )
+    suspend fun markAllCompletedForPodcast(podcastId: Long, completedAt: Long): Int
+
+    @Query(
+        """
+        UPDATE episodes
+        SET isCompleted = 0,
+            completedAt = NULL
+        WHERE podcastId = :podcastId AND isCompleted = 1
+        """
+    )
+    suspend fun markAllUnplayedForPodcast(podcastId: Long): Int
+
+    @Query(
+        """
+        UPDATE episodes
+        SET isCompleted = 1,
+            completedAt = COALESCE(completedAt, :completedAt),
+            playbackPositionMs = 0
+        WHERE podcastId = :podcastId
+          AND publishedAt <= :upToPublishedAt
+          AND isCompleted = 0
+        """
+    )
+    suspend fun markOlderCompletedForPodcast(
+        podcastId: Long,
+        upToPublishedAt: Long,
+        completedAt: Long
+    ): Int
+
+    @Query(
+        """
+        UPDATE episodes
+        SET isCompleted = 1,
+            completedAt = COALESCE(completedAt, :completedAt),
+            playbackPositionMs = 0
+        WHERE isCompleted = 0
+        """
+    )
+    suspend fun markAllCompletedGlobally(completedAt: Long): Int
+
     @Query("UPDATE episodes SET isArchived = :archived WHERE id = :episodeId")
     suspend fun setArchived(episodeId: Long, archived: Boolean)
 

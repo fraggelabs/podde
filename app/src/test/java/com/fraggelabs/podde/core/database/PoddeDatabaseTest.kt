@@ -264,6 +264,44 @@ class PoddeDatabaseTest {
         assertEquals(listOf(epId), episodeDao.observeNewReleases(0L).first().map { it.episode.id })
     }
 
+    @Test
+    fun bulkMarkPlayedAndOlderPlayed_updatesCorrectEpisodes() = runTest {
+        val now = 1_766_000_000_000L
+        val showA = podcastDao.insert(
+            PodcastEntity(feedUrl = "https://example.com/a", title = "Show A", subscribedAt = now)
+        )
+        val showB = podcastDao.insert(
+            PodcastEntity(feedUrl = "https://example.com/b", title = "Show B", subscribedAt = now)
+        )
+
+        val showAIds = episodeDao.upsertPreservingLocalState(
+            listOf(
+                EpisodeEntity(podcastId = showA, guid = "a1", title = "Oldest", audioUrl = "https://a/1.mp3", publishedAt = now - 30_000L),
+                EpisodeEntity(podcastId = showA, guid = "a2", title = "Middle", audioUrl = "https://a/2.mp3", publishedAt = now - 20_000L),
+                EpisodeEntity(podcastId = showA, guid = "a3", title = "Newest", audioUrl = "https://a/3.mp3", publishedAt = now - 10_000L)
+            )
+        )
+        episodeDao.upsertPreservingLocalState(
+            listOf(
+                EpisodeEntity(podcastId = showB, guid = "b1", title = "B1", audioUrl = "https://b/1.mp3", publishedAt = now - 5_000L)
+            )
+        )
+
+        // Mark Middle and Older as played -> only Newest (a3) remains unplayed in Show A
+        val olderCount = episodeDao.markOlderCompletedForPodcast(showA, upToPublishedAt = now - 20_000L, completedAt = now)
+        assertEquals(2, olderCount)
+        val showAUnplayed = episodeDao.observeEpisodesForPodcast(showA).first().filter { !it.episode.isCompleted }
+        assertEquals(listOf(showAIds[2]), showAUnplayed.map { it.episode.id })
+
+        // Mark all unplayed for Show A -> all 3 back to unplayed
+        assertEquals(2, episodeDao.markAllUnplayedForPodcast(showA))
+        assertEquals(3, episodeDao.observeEpisodesForPodcast(showA).first().count { !it.episode.isCompleted })
+
+        // Global mark all played clears both Show A and Show B
+        assertEquals(4, episodeDao.markAllCompletedGlobally(now))
+        assertTrue(episodeDao.observeNewReleases(0L).first().isEmpty())
+    }
+
     private fun assertTrue(condition: Boolean) {
         org.junit.Assert.assertTrue(condition)
     }

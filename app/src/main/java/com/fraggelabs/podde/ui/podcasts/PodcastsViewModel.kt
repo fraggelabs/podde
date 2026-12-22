@@ -1,7 +1,10 @@
 package com.fraggelabs.podde.ui.podcasts
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.database.model.PodcastWithStats
 import com.fraggelabs.podde.data.network.PodcastSearchResult
 import com.fraggelabs.podde.data.repository.PodcastRepository
@@ -10,7 +13,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -19,10 +21,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+sealed interface UiText {
+    data class Dynamic(val value: String) : UiText
+    data class Res(@StringRes val resId: Int, val args: List<Any> = emptyList()) : UiText
+
+    fun resolve(context: Context): String = when (this) {
+        is Dynamic -> value
+        is Res -> if (args.isEmpty()) context.getString(resId) else context.getString(resId, *args.toTypedArray())
+    }
+}
+
 data class PodcastsUiState(
     val podcasts: List<PodcastWithStats> = emptyList(),
     val isRefreshing: Boolean = false,
-    val message: String? = null
+    val message: UiText? = null
 )
 
 data class AddPodcastUiState(
@@ -31,7 +43,7 @@ data class AddPodcastUiState(
     val searchResults: List<PodcastSearchResult> = emptyList(),
     val subscribedFeedUrls: Set<String> = emptySet(),
     val subscribingFeedUrls: Set<String> = emptySet(),
-    val error: String? = null
+    val error: UiText? = null
 ) {
     val isDirectUrl: Boolean
         get() {
@@ -48,7 +60,7 @@ class PodcastsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val isRefreshing = MutableStateFlow(false)
-    private val message = MutableStateFlow<String?>(null)
+    private val message = MutableStateFlow<UiText?>(null)
 
     val uiState: StateFlow<PodcastsUiState> = combine(
         podcastRepository.observePodcastsWithStats(),
@@ -116,11 +128,11 @@ class PodcastsViewModel @Inject constructor(
             .onSuccess { results ->
                 _addState.update { it.copy(isSearching = false, searchResults = results) }
             }
-            .onFailure { err ->
+            .onFailure {
                 _addState.update {
                     it.copy(
                         isSearching = false,
-                        error = err.localizedMessage ?: "Search failed. Check your connection."
+                        error = UiText.Res(R.string.error_search_failed)
                     )
                 }
             }
@@ -141,15 +153,15 @@ class PodcastsViewModel @Inject constructor(
             runCatching { podcastRepository.subscribeByFeedUrl(url, fallbackArtworkUrl) }
                 .onSuccess { result ->
                     message.value = if (result.alreadySubscribed) {
-                        "Already subscribed to ${result.title}"
+                        UiText.Res(R.string.feedback_already_subscribed, listOf(result.title))
                     } else {
-                        "Subscribed to ${result.title}"
+                        UiText.Res(R.string.feedback_subscribed, listOf(result.title))
                     }
                     onSubscribed()
                 }
-                .onFailure { err ->
+                .onFailure {
                     _addState.update {
-                        it.copy(error = err.localizedMessage ?: "Could not subscribe to feed.")
+                        it.copy(error = UiText.Res(R.string.error_subscribe_failed))
                     }
                 }
             _addState.update { it.copy(subscribingFeedUrls = it.subscribingFeedUrls - url) }
@@ -162,12 +174,14 @@ class PodcastsViewModel @Inject constructor(
             isRefreshing.value = true
             runCatching { podcastRepository.refreshAllPodcasts() }
                 .onSuccess { newIds ->
-                    if (newIds.isNotEmpty()) {
-                        message.value = "${newIds.size} new episode${if (newIds.size == 1) "" else "s"}"
+                    if (newIds.size == 1) {
+                        message.value = UiText.Res(R.string.feedback_new_episode_one)
+                    } else if (newIds.size > 1) {
+                        message.value = UiText.Res(R.string.feedback_new_episodes_many, listOf(newIds.size))
                     }
                 }
                 .onFailure {
-                    message.value = "Refresh failed"
+                    message.value = UiText.Res(R.string.feedback_refresh_failed)
                 }
             isRefreshing.value = false
         }

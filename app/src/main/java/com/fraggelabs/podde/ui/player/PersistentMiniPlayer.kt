@@ -34,9 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.designsystem.components.ArtworkImage
 import com.fraggelabs.podde.playback.PlaybackUiState
 
@@ -106,7 +108,7 @@ fun PersistentMiniPlayer(
                             Spacer(modifier = Modifier.width(6.dp))
                             Icon(
                                 imageVector = Icons.Rounded.Bedtime,
-                                contentDescription = "Sleep timer active",
+                                contentDescription = stringResource(R.string.cd_sleep_timer_active),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -117,7 +119,7 @@ fun PersistentMiniPlayer(
                 IconButton(onClick = onSkipForward) {
                     Icon(
                         imageVector = Icons.Rounded.Replay,
-                        contentDescription = "Skip forward ${state.skipForwardSeconds} seconds",
+                        contentDescription = stringResource(R.string.cd_skip_forward, state.skipForwardSeconds),
                         modifier = Modifier.graphicsLayer { scaleX = -1f }
                     )
                 }
@@ -134,7 +136,9 @@ fun PersistentMiniPlayer(
                         } else {
                             Icon(
                                 imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (state.isPlaying) "Pause" else "Play"
+                                contentDescription = stringResource(
+                                    if (state.isPlaying) R.string.action_pause else R.string.action_play
+                                )
                             )
                         }
                     }

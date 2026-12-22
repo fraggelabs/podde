@@ -52,6 +52,22 @@ class EpisodeRepository @Inject constructor(
         )
     }
 
+    suspend fun markAllCompletedForPodcast(podcastId: Long): Int =
+        episodeDao.markAllCompletedForPodcast(podcastId, System.currentTimeMillis())
+
+    suspend fun markAllUnplayedForPodcast(podcastId: Long): Int =
+        episodeDao.markAllUnplayedForPodcast(podcastId)
+
+    suspend fun markOlderCompletedForPodcast(podcastId: Long, upToPublishedAt: Long): Int =
+        episodeDao.markOlderCompletedForPodcast(
+            podcastId = podcastId,
+            upToPublishedAt = upToPublishedAt,
+            completedAt = System.currentTimeMillis()
+        )
+
+    suspend fun markAllCompletedGlobally(): Int =
+        episodeDao.markAllCompletedGlobally(System.currentTimeMillis())
+
     suspend fun setArchived(episodeId: Long, archived: Boolean) {
         episodeDao.setArchived(episodeId, archived)
     }

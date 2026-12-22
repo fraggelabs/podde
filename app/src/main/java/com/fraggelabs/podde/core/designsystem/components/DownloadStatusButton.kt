@@ -15,7 +15,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.database.entity.DownloadStatus
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -32,7 +34,7 @@ fun DownloadStatusButton(
             IconButton(onClick = onDownload, modifier = modifier) {
                 Icon(
                     imageVector = Icons.Rounded.DownloadForOffline,
-                    contentDescription = "Download episode",
+                    contentDescription = stringResource(R.string.cd_download_episode),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -41,7 +43,7 @@ fun DownloadStatusButton(
             IconButton(onClick = onDeleteOrCancel, modifier = modifier) {
                 Icon(
                     imageVector = Icons.Rounded.Schedule,
-                    contentDescription = "Download queued, tap to cancel",
+                    contentDescription = stringResource(R.string.cd_download_queued),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -66,7 +68,7 @@ fun DownloadStatusButton(
             IconButton(onClick = onDeleteOrCancel, modifier = modifier) {
                 Icon(
                     imageVector = Icons.Rounded.OfflinePin,
-                    contentDescription = "Downloaded locally, tap to remove download",
+                    contentDescription = stringResource(R.string.cd_downloaded_locally),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -75,7 +77,7 @@ fun DownloadStatusButton(
             IconButton(onClick = onDownload, modifier = modifier) {
                 Icon(
                     imageVector = Icons.Rounded.ErrorOutline,
-                    contentDescription = "Download failed, tap to retry",
+                    contentDescription = stringResource(R.string.cd_download_failed),
                     tint = MaterialTheme.colorScheme.error
                 )
             }

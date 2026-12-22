@@ -62,7 +62,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,6 +73,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.common.TimeFormatters
 import com.fraggelabs.podde.core.database.model.QueueEpisodeItem
 import com.fraggelabs.podde.core.designsystem.components.ArtworkImage
@@ -84,7 +87,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.abs
 
@@ -176,10 +178,10 @@ fun QueueScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val haptics = LocalHapticFeedback.current
     val lazyListState = rememberLazyListState()
+    val context = LocalContext.current
 
     var showClearDialog by remember { mutableStateOf(false) }
 
-    // Local mutable list for zero-jank 60/120fps drag-to-reorder before atomic Room commit
     val displayedItems = remember { mutableStateListOf<QueueEpisodeItem>() }
     var draggingEpisodeId by remember { mutableStateOf<Long?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
@@ -194,8 +196,8 @@ fun QueueScreen(
     LaunchedEffect(uiState.pendingUndo) {
         val undo = uiState.pendingUndo ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
-            message = "Removed from Up Next",
-            actionLabel = "Undo",
+            message = context.getString(R.string.queue_removed_snackbar),
+            actionLabel = context.getString(R.string.action_undo),
             duration = SnackbarDuration.Short
         )
         if (result == SnackbarResult.ActionPerformed) {
@@ -209,15 +211,21 @@ fun QueueScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             LargeTopAppBar(
-                title = { Text("Up Next", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.nav_up_next), fontWeight = FontWeight.Bold) },
                 actions = {
                     if (displayedItems.isNotEmpty()) {
                         IconButton(onClick = { showClearDialog = true }) {
-                            Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear queue")
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteSweep,
+                                contentDescription = stringResource(R.string.cd_clear_queue)
+                            )
                         }
                     }
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.cd_settings)
+                        )
                     }
                 },
                 scrollBehavior = scrollBehavior
@@ -241,13 +249,13 @@ fun QueueScreen(
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
-                    text = "Up Next is empty",
+                    text = stringResource(R.string.empty_queue_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Queue episodes from Listen or Podcasts, then drag to reorder your lineup.",
+                    text = stringResource(R.string.empty_queue_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -272,7 +280,7 @@ fun QueueScreen(
                 itemsIndexed(
                     items = displayedItems,
                     key = { _, item -> item.episode.id }
-                ) { index, item ->
+                ) { _, item ->
                     val epId = item.episode.id
                     val isDragging = draggingEpisodeId == epId
                     val isCurrentPlaying = epId == activeEpisodeId && isPlaying
@@ -308,7 +316,7 @@ fun QueueScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Remove",
+                                    contentDescription = stringResource(R.string.cd_remove),
                                     tint = MaterialTheme.colorScheme.onErrorContainer
                                 )
                             }
@@ -337,7 +345,6 @@ fun QueueScreen(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Drag Handle
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
@@ -390,7 +397,7 @@ fun QueueScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.DragHandle,
-                                        contentDescription = "Drag to reorder",
+                                        contentDescription = stringResource(R.string.cd_drag_reorder),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -413,6 +420,7 @@ fun QueueScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     val rem = TimeFormatters.formatRemainingHuman(
+                                        context,
                                         item.episode.durationMs,
                                         item.episode.playbackPositionMs
                                     )
@@ -430,7 +438,9 @@ fun QueueScreen(
                                 FilledTonalIconButton(onClick = { onPlayEpisode(epId) }) {
                                     Icon(
                                         imageVector = if (isCurrentPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                        contentDescription = if (isCurrentPlaying) "Pause" else "Play"
+                                        contentDescription = stringResource(
+                                            if (isCurrentPlaying) R.string.action_pause else R.string.action_play
+                                        )
                                     )
                                 }
                             }
@@ -444,8 +454,8 @@ fun QueueScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
-            title = { Text("Clear Up Next?") },
-            text = { Text("Remove all ${displayedItems.size} episodes from your play queue?") },
+            title = { Text(stringResource(R.string.dialog_clear_queue_title)) },
+            text = { Text(stringResource(R.string.dialog_clear_queue_body, displayedItems.size)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -453,12 +463,15 @@ fun QueueScreen(
                         viewModel.clearQueue()
                     }
                 ) {
-                    Text("Clear", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        text = stringResource(R.string.action_clear),
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -471,15 +484,19 @@ private fun QueueSummaryBanner(
     totalRemainingMs: Long,
     playbackSpeed: Float
 ) {
-    val countLabel = "$count episode${if (count == 1) "" else "s"}"
+    val countLabel = if (count == 1) {
+        stringResource(R.string.queue_count_one)
+    } else {
+        stringResource(R.string.queue_count_many, count)
+    }
     val durationLabel = TimeFormatters.formatDurationHuman(totalRemainingMs)
     val speedSuffix = if (abs(playbackSpeed - 1.0f) >= 0.05f) {
-        String.format(Locale.US, " at %.1fx", playbackSpeed)
+        stringResource(R.string.queue_speed_suffix, playbackSpeed)
     } else {
         ""
     }
     val summary = if (durationLabel.isNotBlank()) {
-        "$countLabel · $durationLabel left$speedSuffix"
+        "$countLabel · ${stringResource(R.string.duration_left, durationLabel)}$speedSuffix"
     } else {
         countLabel
     }
@@ -498,7 +515,7 @@ private fun QueueSummaryBanner(
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "Drag to reorder · Swipe to remove",
+            text = stringResource(R.string.queue_hint),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

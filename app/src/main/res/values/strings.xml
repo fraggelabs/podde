@@ -1,4 +1,195 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Podde</string>
+
+    <!-- Navigation -->
+    <string name="nav_listen">Listen</string>
+    <string name="nav_up_next">Up Next</string>
+    <string name="nav_podcasts">Podcasts</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_clear">Clear</string>
+    <string name="cd_more_options">More options</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_retry">Retry</string>
+
+    <!-- Dates & Durations -->
+    <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
+    <string name="date_days_ago">%1$dd ago</string>
+    <string name="duration_played">Played</string>
+    <string name="duration_left">%1$s left</string>
+
+    <!-- Listen / Smart Playlists -->
+    <string name="tab_new_releases">New Releases</string>
+    <string name="tab_in_progress">In Progress</string>
+    <string name="empty_new_releases_title">All caught up</string>
+    <string name="empty_new_releases_body">Subscribe to podcasts in the Podcasts tab to populate New Releases automatically.</string>
+    <string name="empty_in_progress_title">Nothing in progress</string>
+    <string name="empty_in_progress_body">Episodes you start listening to will appear here automatically.</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_play_next">Play Next</string>
+    <string name="action_play_last">Play Last</string>
+    <string name="action_mark_played">Mark Played</string>
+    <string name="action_mark_unplayed">Mark Unplayed</string>
+    <string name="action_mark_older_played">Mark older as played</string>
+    <string name="action_mark_all_played">Mark all as played</string>
+    <string name="action_mark_all_unplayed">Mark all as unplayed</string>
+    <string name="action_archive">Archive</string>
+    <string name="feedback_added_play_next">Added to Play Next</string>
+    <string name="feedback_added_play_last">Added to Play Last</string>
+    <string name="feedback_marked_played">Marked as played</string>
+    <string name="feedback_marked_unplayed">Marked as unplayed</string>
+    <string name="feedback_marked_count_played">Marked %1$d episodes as played</string>
+    <string name="feedback_marked_count_unplayed">Marked %1$d episodes as unplayed</string>
+    <string name="feedback_all_already_played">All episodes are already marked as played</string>
+    <string name="feedback_archived">Archived</string>
+    <string name="feedback_downloading">Downloading episode</string>
+    <string name="feedback_download_removed">Download removed</string>
+    <string name="feedback_refresh_failed">Refresh failed</string>
+    <string name="feedback_new_episode_one">1 new episode</string>
+    <string name="feedback_new_episodes_many">%1$d new episodes</string>
+
+    <!-- Up Next Queue -->
+    <string name="empty_queue_title">Up Next is empty</string>
+    <string name="empty_queue_body">Queue episodes from Listen or Podcasts, then drag to reorder your lineup.</string>
+    <string name="queue_hint">Drag to reorder · Swipe to remove</string>
+    <string name="queue_count_one">1 episode</string>
+    <string name="queue_count_many">%1$d episodes</string>
+    <string name="queue_speed_suffix"> at %1$.1fx</string>
+    <string name="queue_removed_snackbar">Removed from Up Next</string>
+    <string name="dialog_clear_queue_title">Clear Up Next?</string>
+    <string name="dialog_clear_queue_body">Remove all %1$d episodes from your play queue?</string>
+    <string name="action_clear">Clear</string>
+    <string name="cd_clear_queue">Clear queue</string>
+    <string name="cd_drag_reorder">Drag to reorder</string>
+    <string name="cd_remove">Remove</string>
+
+    <!-- Podcasts & Add Podcast -->
+    <string name="cd_add_podcast">Add podcast</string>
+    <string name="empty_podcasts_title">Your library is quiet</string>
+    <string name="empty_podcasts_body">Search for a show or paste an RSS feed link to start building your private offline library.</string>
+    <string name="add_podcast_title">Add Podcast</string>
+    <string name="add_podcast_placeholder">Search podcasts or paste RSS URL</string>
+    <string name="add_podcast_direct_rss">Direct RSS Feed</string>
+    <string name="add_podcast_footer">Powered by iTunes Search API &amp; direct RSS/Atom feeds. Tap a result to preview before subscribing.</string>
+    <string name="action_add">Add</string>
+    <string name="action_added">Added</string>
+    <string name="action_subscribe">Subscribe</string>
+    <string name="action_subscribed">Subscribed</string>
+    <string name="action_open_library">Open in Library</string>
+    <string name="feedback_subscribed">Subscribed to %1$s</string>
+    <string name="feedback_already_subscribed">Already subscribed to %1$s</string>
+    <string name="error_search_failed">Search failed. Check your connection.</string>
+    <string name="error_subscribe_failed">Could not subscribe to feed.</string>
+    <string name="error_preview_failed">Could not load podcast feed.</string>
+
+    <!-- Podcast Detail & Preview -->
+    <string name="cd_refresh_feed">Refresh feed</string>
+    <string name="cd_unsubscribe">Unsubscribe</string>
+    <string name="action_read_more">Read more</string>
+    <string name="action_show_less">Show less</string>
+    <string name="podcast_auto_download_title">Auto-download new episodes</string>
+    <string name="podcast_auto_download_subtitle">Only downloads episodes released after subscribing</string>
+    <string name="filter_all">All</string>
+    <string name="filter_unplayed">Unplayed</string>
+    <string name="filter_downloaded">Downloaded</string>
+    <string name="dialog_unsubscribe_title">Unsubscribe?</string>
+    <string name="dialog_unsubscribe_body">This removes %1$s and its local episode history from your device.</string>
+    <string name="dialog_mark_all_played_title">Mark all as played?</string>
+    <string name="dialog_mark_all_played_show_body">Mark all unplayed episodes of %1$s as played?</string>
+    <string name="dialog_mark_all_played_global_body">Mark all unplayed episodes across every subscribed podcast as played? Useful right after migrating from another app.</string>
+    <string name="preview_episodes_header">Recent Episodes (%1$d)</string>
+    <string name="preview_loading">Loading podcast feed…</string>
+
+    <!-- Download status accessibility -->
+    <string name="cd_download_episode">Download episode</string>
+    <string name="cd_download_queued">Download queued, tap to cancel</string>
+    <string name="cd_downloaded_locally">Downloaded locally, tap to remove download</string>
+    <string name="cd_download_failed">Download failed, tap to retry</string>
+
+    <!-- Player & Sleep Timer -->
+    <string name="cd_minimize_player">Minimize player</string>
+    <string name="cd_sleep_timer_active">Sleep timer active</string>
+    <string name="cd_skip_back">Skip back %1$d seconds</string>
+    <string name="cd_skip_forward">Skip forward %1$d seconds</string>
+    <string name="player_notes">Notes</string>
+    <string name="player_speed_title">Playback Speed</string>
+    <string name="player_sleep_title">Sleep Timer</string>
+    <string name="player_sleep_fading">Fading out gently…</string>
+    <string name="player_sleep_end_of_ep_status">Stopping at end of episode</string>
+    <string name="player_sleep_pausing_in">Pausing in</string>
+    <string name="player_sleep_end_of_ep">End of current episode</string>
+    <string name="player_sleep_end_pill">End</string>
+    <string name="player_sleep_plus_5">5 min</string>
+    <string name="player_sleep_turn_off">Turn Off</string>
+    <string name="player_sleep_hint">Audio gently fades out over the final 10 seconds before pausing.</string>
+    <string name="player_show_notes_title">Show Notes</string>
+    <string name="player_no_show_notes">No show notes available for this episode.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_swedish">Svenska</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color_title">Dynamic Color</string>
+    <string name="settings_dynamic_color_subtitle">Match your Android wallpaper palette</string>
+    <string name="settings_accent_palette">Accent Palette</string>
+    <string name="preset_ocean">Ocean</string>
+    <string name="preset_forest">Forest</string>
+    <string name="preset_terracotta">Terracotta</string>
+    <string name="preset_violet">Violet</string>
+    <string name="preset_monochrome">Mono</string>
+
+    <string name="settings_section_downloads">Downloads &amp; Storage</string>
+    <string name="settings_auto_download_title">Auto-download new episodes</string>
+    <string name="settings_auto_download_subtitle">Downloads newly published episodes from enabled shows</string>
+    <string name="settings_wifi_only_title">Wi-Fi only</string>
+    <string name="settings_wifi_only_subtitle">Wait for unmetered Wi-Fi before automatic downloads</string>
+    <string name="settings_on_new_subscribe">On new subscription</string>
+    <string name="settings_option_none">None</string>
+    <string name="settings_option_latest_one">Latest 1</string>
+    <string name="settings_auto_delete">Auto-delete after completion</string>
+    <string name="settings_option_off">Off</string>
+    <string name="settings_option_immediately">Immediately</string>
+    <string name="settings_option_after_24h">After 24h</string>
+    <string name="settings_keep_latest">Keep latest downloaded per show</string>
+    <string name="settings_option_all">All</string>
+    <string name="settings_local_storage_title">Local audio storage</string>
+    <string name="settings_local_storage_used">%1$s used on device</string>
+    <string name="action_clear_all">Clear All</string>
+    <string name="dialog_clear_downloads_title">Clear all downloads?</string>
+    <string name="dialog_clear_downloads_body">This deletes %1$s of offline audio files. Your subscriptions and listening progress stay intact.</string>
+    <string name="feedback_downloads_cleared">All downloads cleared</string>
+
+    <string name="settings_section_playback">Playback</string>
+    <string name="settings_skip_back">Skip Back</string>
+    <string name="settings_skip_forward">Skip Forward</string>
+
+    <string name="settings_section_playlists">Smart Playlists</string>
+    <string name="settings_new_releases_window">New Releases Window</string>
+
+    <string name="settings_section_backup">Library &amp; Migration</string>
+    <string name="settings_backup_body">Migrate your podcast subscriptions cleanly with standard OPML files. Importing never auto-downloads back catalogs.</string>
+    <string name="settings_opml_busy">Processing OPML subscriptions…</string>
+    <string name="action_import_opml">Import OPML</string>
+    <string name="action_export_opml">Export OPML</string>
+    <string name="settings_mark_all_global_title">Mark all episodes as played</string>
+    <string name="settings_mark_all_global_subtitle">Clear old backlogs across all shows after switching to Podde</string>
+    <string name="feedback_opml_empty">No podcast feeds found in OPML file</string>
+    <string name="feedback_opml_imported">Imported %1$d podcasts</string>
+    <string name="feedback_opml_existing"> · %1$d existing</string>
+    <string name="feedback_opml_failed"> · %1$d failed</string>
+    <string name="feedback_opml_exported">Exported %1$d podcasts</string>
+    <string name="feedback_opml_import_error">Failed to import OPML</string>
+    <string name="feedback_opml_export_error">Failed to export OPML</string>
 </resources>
