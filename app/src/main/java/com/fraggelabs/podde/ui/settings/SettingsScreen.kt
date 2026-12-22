@@ -82,7 +82,6 @@ import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.designsystem.theme.seedColor
 import com.fraggelabs.podde.data.datastore.AppLanguage
 import com.fraggelabs.podde.data.datastore.AutoDeleteMode
-import com.fraggelabs.podde.data.datastore.AutoDownloadOnSubscribe
 import com.fraggelabs.podde.data.datastore.ColorPreset
 import com.fraggelabs.podde.data.datastore.ThemeMode
 import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
@@ -190,20 +189,9 @@ class SettingsViewModel @Inject constructor(
         preferencesDataStore.setAutoDownloadWifiOnly(wifiOnly)
     }
 
-    fun setAutoDownloadOnSubscribe(mode: AutoDownloadOnSubscribe) = viewModelScope.launch {
-        preferencesDataStore.setAutoDownloadOnSubscribe(mode)
-    }
-
     fun setAutoDeleteMode(mode: AutoDeleteMode) = viewModelScope.launch {
         preferencesDataStore.setAutoDeleteMode(mode)
         if (mode != AutoDeleteMode.OFF) {
-            workScheduler.enqueueStorageCleanup()
-        }
-    }
-
-    fun setKeepLatestDownloadsPerShow(limit: Int) = viewModelScope.launch {
-        preferencesDataStore.setKeepLatestDownloadsPerShow(limit)
-        if (limit > 0) {
             workScheduler.enqueueStorageCleanup()
         }
     }
@@ -549,24 +537,13 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = stringResource(R.string.settings_on_new_subscribe),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    ConnectedToggleRow(
-                        options = listOf(
-                            AutoDownloadOnSubscribe.NONE to stringResource(R.string.settings_option_none),
-                            AutoDownloadOnSubscribe.LATEST_ONE to stringResource(R.string.settings_option_latest_one)
-                        ),
-                        selected = settings.autoDownloadOnSubscribe,
-                        onSelect = viewModel::setAutoDownloadOnSubscribe
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
                         text = stringResource(R.string.settings_auto_delete),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_auto_delete_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -578,25 +555,6 @@ fun SettingsScreen(
                         ),
                         selected = settings.autoDeleteMode,
                         onSelect = viewModel::setAutoDeleteMode
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(R.string.settings_keep_latest),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    ConnectedToggleRow(
-                        options = listOf(
-                            1 to "1",
-                            3 to "3",
-                            5 to "5",
-                            10 to "10",
-                            0 to stringResource(R.string.settings_option_all)
-                        ),
-                        selected = settings.keepLatestDownloadsPerShow,
-                        onSelect = viewModel::setKeepLatestDownloadsPerShow
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -665,7 +623,12 @@ fun SettingsScreen(
                 SettingsSectionCard(title = stringResource(R.string.settings_section_playlists)) {
                     Text(
                         text = stringResource(R.string.settings_new_releases_window),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_new_releases_window_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -781,9 +744,22 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = serverUrlInput,
                             onValueChange = { serverUrlInput = it },
-                            label = { Text(stringResource(R.string.settings_sync_server_url)) },
-                            placeholder = { Text(stringResource(R.string.settings_sync_server_url_hint)) },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.settings_sync_server_url),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.settings_sync_server_url_hint),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             singleLine = true,
+                            maxLines = 1,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -792,8 +768,15 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = apiKeyInput,
                             onValueChange = { apiKeyInput = it },
-                            label = { Text(stringResource(R.string.settings_sync_api_key)) },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.settings_sync_api_key),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             singleLine = true,
+                            maxLines = 1,
                             visualTransformation = if (apiKeyVisible) {
                                 VisualTransformation.None
                             } else {

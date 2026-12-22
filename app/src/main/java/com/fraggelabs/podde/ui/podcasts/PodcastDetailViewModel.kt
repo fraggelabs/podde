@@ -116,6 +116,7 @@ class PodcastDetailViewModel @Inject constructor(
 
     fun downloadEpisode(episodeId: Long) {
         viewModelScope.launch {
+            queueRepository.ensureQueued(episodeId)
             workScheduler.enqueueManualDownload(episodeId)
             message.value = UiText.Res(R.string.feedback_downloading)
         }

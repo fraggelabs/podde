@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -317,8 +317,15 @@ private fun AddPodcastSheet(
                 value = state.query,
                 onValueChange = onQueryChanged,
                 singleLine = true,
+                maxLines = 1,
                 shape = RoundedCornerShape(18.dp),
-                placeholder = { Text(stringResource(R.string.add_podcast_placeholder)) },
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.add_podcast_placeholder),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 leadingIcon = {
                     Icon(
                         imageVector = if (state.isDirectUrl) Icons.Rounded.RssFeed else Icons.Rounded.Search,
@@ -427,7 +434,10 @@ private fun AddPodcastSheet(
                             .fillMaxWidth()
                             .height(380.dp)
                     ) {
-                        items(state.searchResults, key = { it.feedUrl }) { result ->
+                        itemsIndexed(
+                            items = state.searchResults,
+                            key = { index, result -> "${result.collectionId}_${result.feedUrl}_$index" }
+                        ) { _, result ->
                             SearchResultRow(
                                 result = result,
                                 isSubscribed = result.feedUrl in state.subscribedFeedUrls,

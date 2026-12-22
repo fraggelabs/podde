@@ -2,13 +2,13 @@ package com.fraggelabs.podde.ui.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,21 +22,31 @@ import androidx.compose.material.icons.outlined.AutoAwesomeMotion
 import androidx.compose.material.icons.outlined.Podcasts
 import androidx.compose.material.icons.rounded.AutoAwesomeMotion
 import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -106,6 +116,13 @@ private val topLevelDestinations = listOf(
     )
 )
 
+private fun NavDestination?.isTopLevel(): Boolean =
+    this == null ||
+        hasRoute<FiltersRoute>() ||
+        hasRoute<QueueRoute>() ||
+        hasRoute<PodcastsRoute>()
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PoddeAppHost(
     playerViewModel: PlayerViewModel = hiltViewModel()
@@ -117,12 +134,23 @@ fun PoddeAppHost(
     val playerState by playerViewModel.uiState.collectAsStateWithLifecycle()
     var isNowPlayingExpanded by rememberSaveable { mutableStateOf(false) }
 
-    val showBottomBar = currentDestination == null ||
-        currentDestination.hasRoute<FiltersRoute>() ||
-        currentDestination.hasRoute<QueueRoute>() ||
-        currentDestination.hasRoute<PodcastsRoute>()
-
+    val showBottomBar = currentDestination.isTopLevel()
     val activeEpisodeId = playerState.currentEpisode?.episode?.id
+
+    val motionScheme = MaterialTheme.motionScheme
+    val spatialSpec = motionScheme.fastSpatialSpec<IntOffset>()
+    val effectsSpec = motionScheme.fastEffectsSpec<Float>()
+
+    val density = LocalDensity.current
+    var navBarHeightPx by remember { mutableIntStateOf(0) }
+    var miniPlayerHeightPx by remember { mutableIntStateOf(0) }
+
+    val navBarHeightDp = with(density) { navBarHeightPx.toDp() }
+    val miniPlayerHeightDp = if (playerState.hasActiveMedia && !isNowPlayingExpanded) {
+        with(density) { miniPlayerHeightPx.toDp() }
+    } else {
+        0.dp
+    }
 
     fun navigateTopLevel(route: Any) {
         navController.navigate(route) {
@@ -134,65 +162,64 @@ fun PoddeAppHost(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            bottomBar = {
-                Column {
-                    AnimatedVisibility(
-                        visible = playerState.hasActiveMedia && !isNowPlayingExpanded,
-                        enter = slideInVertically(
-                            initialOffsetY = { it },
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                        ) + fadeIn(),
-                        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
-                    ) {
-                        PersistentMiniPlayer(
-                            state = playerState,
-                            onExpand = { isNowPlayingExpanded = true },
-                            onTogglePlayPause = playerViewModel::togglePlayPause,
-                            onSkipForward = playerViewModel::skipForward,
-                            modifier = if (showBottomBar) Modifier else Modifier.navigationBarsPadding()
-                        )
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Full-size NavHost: padding is applied per-destination instead of resizing NavHost
+            // when NavigationBar appears/disappears, eliminating any layout jump on back navigation.
+            NavHost(
+                navController = navController,
+                startDestination = FiltersRoute,
+                enterTransition = {
+                    if (initialState.destination.isTopLevel() && targetState.destination.isTopLevel()) {
+                        fadeIn(animationSpec = effectsSpec)
+                    } else {
+                        slideInHorizontally(
+                            initialOffsetX = { (it * 0.14f).toInt() },
+                            animationSpec = spatialSpec
+                        ) + fadeIn(animationSpec = effectsSpec)
                     }
-
-                    if (showBottomBar) {
-                        NavigationBar {
-                            topLevelDestinations.forEach { dest ->
-                                val selected = currentDestination?.hasRoute(dest.route::class) == true
-                                val label = stringResource(dest.labelRes)
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navigateTopLevel(dest.route) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = label
-                                        )
-                                    },
-                                    label = { Text(label) }
-                                )
-                            }
-                        }
+                },
+                exitTransition = {
+                    if (initialState.destination.isTopLevel() && targetState.destination.isTopLevel()) {
+                        fadeOut(animationSpec = effectsSpec)
+                    } else {
+                        slideOutHorizontally(
+                            targetOffsetX = { -(it * 0.06f).toInt() },
+                            animationSpec = spatialSpec
+                        ) + fadeOut(animationSpec = effectsSpec)
                     }
-                }
-            }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = innerPadding.calculateBottomPadding())
+                },
+                popEnterTransition = {
+                    if (initialState.destination.isTopLevel() && targetState.destination.isTopLevel()) {
+                        fadeIn(animationSpec = effectsSpec)
+                    } else {
+                        slideInHorizontally(
+                            initialOffsetX = { -(it * 0.06f).toInt() },
+                            animationSpec = spatialSpec
+                        ) + fadeIn(animationSpec = effectsSpec)
+                    }
+                },
+                popExitTransition = {
+                    if (initialState.destination.isTopLevel() && targetState.destination.isTopLevel()) {
+                        fadeOut(animationSpec = effectsSpec)
+                    } else {
+                        slideOutHorizontally(
+                            targetOffsetX = { (it * 0.14f).toInt() },
+                            animationSpec = spatialSpec
+                        ) + fadeOut(animationSpec = effectsSpec)
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
             ) {
-                // Disable default 700ms crossfade so screen transitions stay instant and crisp
-                // without overlapping the bottom navigation bar on back navigation.
-                NavHost(
-                    navController = navController,
-                    startDestination = FiltersRoute,
-                    enterTransition = { EnterTransition.None },
-                    exitTransition = { ExitTransition.None },
-                    popEnterTransition = { EnterTransition.None },
-                    popExitTransition = { ExitTransition.None }
-                ) {
-                    composable<FiltersRoute> {
+                composable<FiltersRoute> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = navBarHeightDp + miniPlayerHeightDp)
+                    ) {
                         FiltersScreen(
                             activeEpisodeId = activeEpisodeId,
                             isPlaying = playerState.isPlaying,
@@ -200,7 +227,13 @@ fun PoddeAppHost(
                             onOpenSettings = { navController.navigate(SettingsRoute) }
                         )
                     }
-                    composable<QueueRoute> {
+                }
+                composable<QueueRoute> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = navBarHeightDp + miniPlayerHeightDp)
+                    ) {
                         QueueScreen(
                             activeEpisodeId = activeEpisodeId,
                             isPlaying = playerState.isPlaying,
@@ -208,7 +241,13 @@ fun PoddeAppHost(
                             onOpenSettings = { navController.navigate(SettingsRoute) }
                         )
                     }
-                    composable<PodcastsRoute> {
+                }
+                composable<PodcastsRoute> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = navBarHeightDp + miniPlayerHeightDp)
+                    ) {
                         PodcastsScreen(
                             onOpenPodcast = { id -> navController.navigate(PodcastDetailRoute(id)) },
                             onPreviewPodcast = { result ->
@@ -224,7 +263,14 @@ fun PoddeAppHost(
                             onOpenSettings = { navController.navigate(SettingsRoute) }
                         )
                     }
-                    composable<PodcastDetailRoute> {
+                }
+                composable<PodcastDetailRoute> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.background,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = miniPlayerHeightDp)
+                    ) {
                         PodcastDetailScreen(
                             activeEpisodeId = activeEpisodeId,
                             isPlaying = playerState.isPlaying,
@@ -232,7 +278,14 @@ fun PoddeAppHost(
                             onBack = { navController.popBackStack() }
                         )
                     }
-                    composable<PodcastPreviewRoute> {
+                }
+                composable<PodcastPreviewRoute> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.background,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = miniPlayerHeightDp)
+                    ) {
                         PodcastPreviewScreen(
                             onBack = { navController.popBackStack() },
                             onOpenSubscribedPodcast = { podcastId ->
@@ -242,43 +295,108 @@ fun PoddeAppHost(
                             }
                         )
                     }
-                    composable<SettingsRoute> {
+                }
+                composable<SettingsRoute> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.background,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = miniPlayerHeightDp)
+                    ) {
                         SettingsScreen(
                             onBack = { navController.popBackStack() }
                         )
                     }
                 }
             }
-        }
 
-        AnimatedVisibility(
-            visible = isNowPlayingExpanded && playerState.hasActiveMedia,
-            enter = slideInVertically(
-                initialOffsetY = { it },
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
+            // Docked Mini-Player + Expressive Bottom Navigation Bar
+            Column(modifier = Modifier.align(Alignment.BottomCenter)) {
+                AnimatedVisibility(
+                    visible = playerState.hasActiveMedia && !isNowPlayingExpanded,
+                    enter = slideInVertically(
+                        initialOffsetY = { it },
+                        animationSpec = spatialSpec
+                    ) + fadeIn(animationSpec = effectsSpec),
+                    exit = slideOutVertically(
+                        targetOffsetY = { it },
+                        animationSpec = spatialSpec
+                    ) + fadeOut(animationSpec = effectsSpec)
+                ) {
+                    PersistentMiniPlayer(
+                        state = playerState,
+                        onExpand = { isNowPlayingExpanded = true },
+                        onTogglePlayPause = playerViewModel::togglePlayPause,
+                        onSkipForward = playerViewModel::skipForward,
+                        modifier = Modifier
+                            .onSizeChanged { miniPlayerHeightPx = it.height }
+                            .then(if (showBottomBar) Modifier else Modifier.navigationBarsPadding())
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = showBottomBar,
+                    enter = slideInVertically(
+                        initialOffsetY = { it },
+                        animationSpec = spatialSpec
+                    ) + fadeIn(animationSpec = effectsSpec),
+                    exit = slideOutVertically(
+                        targetOffsetY = { it },
+                        animationSpec = spatialSpec
+                    ) + fadeOut(animationSpec = effectsSpec)
+                ) {
+                    NavigationBar(
+                        modifier = Modifier.onSizeChanged { navBarHeightPx = it.height }
+                    ) {
+                        topLevelDestinations.forEach { dest ->
+                            val selected = currentDestination?.hasRoute(dest.route::class) == true
+                            val label = stringResource(dest.labelRes)
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(dest.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = label
+                                    )
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Full-screen Now Playing sheet overlay
+            AnimatedVisibility(
+                visible = isNowPlayingExpanded && playerState.hasActiveMedia,
+                enter = slideInVertically(
+                    initialOffsetY = { it },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeIn(animationSpec = effectsSpec),
+                exit = slideOutVertically(
+                    targetOffsetY = { it },
+                    animationSpec = spatialSpec
+                ) + fadeOut(animationSpec = effectsSpec)
+            ) {
+                NowPlayingScreen(
+                    state = playerState,
+                    onCollapse = { isNowPlayingExpanded = false },
+                    onTogglePlayPause = playerViewModel::togglePlayPause,
+                    onSeekTo = playerViewModel::seekTo,
+                    onSkipBack = playerViewModel::skipBack,
+                    onSkipForward = playerViewModel::skipForward,
+                    onSpeedSelected = playerViewModel::setPlaybackSpeed,
+                    onStartSleepTimer = playerViewModel::startSleepTimer,
+                    onStartSleepTimerEndOfEpisode = playerViewModel::startSleepTimerEndOfEpisode,
+                    onExtendSleepTimer = { playerViewModel.extendSleepTimer(5) },
+                    onCancelSleepTimer = playerViewModel::cancelSleepTimer,
+                    onOpenQueue = { navigateTopLevel(QueueRoute) }
                 )
-            ) + fadeIn(),
-            exit = slideOutVertically(
-                targetOffsetY = { it },
-                animationSpec = spring(stiffness = Spring.StiffnessMedium)
-            ) + fadeOut()
-        ) {
-            NowPlayingScreen(
-                state = playerState,
-                onCollapse = { isNowPlayingExpanded = false },
-                onTogglePlayPause = playerViewModel::togglePlayPause,
-                onSeekTo = playerViewModel::seekTo,
-                onSkipBack = playerViewModel::skipBack,
-                onSkipForward = playerViewModel::skipForward,
-                onSpeedSelected = playerViewModel::setPlaybackSpeed,
-                onStartSleepTimer = playerViewModel::startSleepTimer,
-                onStartSleepTimerEndOfEpisode = playerViewModel::startSleepTimerEndOfEpisode,
-                onExtendSleepTimer = { playerViewModel.extendSleepTimer(5) },
-                onCancelSleepTimer = playerViewModel::cancelSleepTimer,
-                onOpenQueue = { navigateTopLevel(QueueRoute) }
-            )
+            }
         }
     }
 }

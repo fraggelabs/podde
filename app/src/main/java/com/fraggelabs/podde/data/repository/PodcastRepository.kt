@@ -2,12 +2,12 @@ package com.fraggelabs.podde.data.repository
 
 import com.fraggelabs.podde.core.database.dao.EpisodeDao
 import com.fraggelabs.podde.core.database.dao.PodcastDao
+import com.fraggelabs.podde.core.database.dao.QueueDao
 import com.fraggelabs.podde.core.database.dao.SyncTombstoneDao
 import com.fraggelabs.podde.core.database.entity.EpisodeEntity
 import com.fraggelabs.podde.core.database.entity.PodcastEntity
 import com.fraggelabs.podde.core.database.entity.SyncTombstoneEntity
 import com.fraggelabs.podde.core.database.model.PodcastWithStats
-import com.fraggelabs.podde.data.datastore.AutoDownloadOnSubscribe
 import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
 import com.fraggelabs.podde.data.network.FeedFetchResult
 import com.fraggelabs.podde.data.network.ItunesSearchApi
@@ -45,6 +45,7 @@ data class OpmlImportSummary(
 class PodcastRepository @Inject constructor(
     private val podcastDao: PodcastDao,
     private val episodeDao: EpisodeDao,
+    private val queueDao: QueueDao,
     private val syncTombstoneDao: SyncTombstoneDao,
     private val rssFeedFetcher: RssFeedFetcher,
     private val itunesSearchApi: ItunesSearchApi,
@@ -74,14 +75,13 @@ class PodcastRepository @Inject constructor(
 
     /**
      * Fetches and subscribes to a podcast feed by URL.
-     * Records [subscribedAt] so background auto-download never downloads the full back catalog.
-     * When [allowAutoDownloadLatest] is true (manual subscribe) and user enabled LATEST_ONE,
-     * enqueues at most the single newest unplayed episode. Bulk OPML imports pass false (0 downloads).
+     * Records [subscribedAt] so background auto-download only ever downloads future episodes
+     * released after subscribing — never back-catalog episodes on subscribe or OPML import.
      */
     suspend fun subscribeByFeedUrl(
         feedUrl: String,
         fallbackArtworkUrl: String = "",
-        allowAutoDownloadLatest: Boolean = true,
+        @Suppress("UNUSED_PARAMETER") allowAutoDownloadLatest: Boolean = false,
         triggerRemoteSync: Boolean = true,
         updatedAtOverride: Long? = null
     ): SubscribeResult {
@@ -151,21 +151,6 @@ class PodcastRepository @Inject constructor(
             )
         }
         episodeDao.upsertPreservingLocalState(episodes)
-
-        if (allowAutoDownloadLatest) {
-            val settings = preferencesDataStore.settings.first()
-            if (settings.autoDownloadEnabled &&
-                settings.autoDownloadOnSubscribe == AutoDownloadOnSubscribe.LATEST_ONE
-            ) {
-                val latestId = episodeDao.getLatestUnplayedEpisodeId(podcastId)
-                if (latestId != null) {
-                    workScheduler.enqueueConstrainedSingleDownload(
-                        episodeId = latestId,
-                        wifiOnly = settings.autoDownloadWifiOnly
-                    )
-                }
-            }
-        }
 
         if (triggerRemoteSync) {
             workScheduler.enqueueSyncIfEnabled()
@@ -253,7 +238,26 @@ class PodcastRepository @Inject constructor(
                         durationMs = ep.durationMs
                     )
                 }
-                episodeDao.upsertPreservingLocalState(episodes)
+                val newlyInsertedIds = episodeDao.upsertPreservingLocalState(episodes)
+                if (podcast.autoDownloadEnabled && newlyInsertedIds.isNotEmpty()) {
+                    val eligibleNewIds = episodeDao.getByIds(newlyInsertedIds)
+                        .filter { !it.isCompleted && !it.isArchived && it.publishedAt >= podcast.subscribedAt }
+                        .sortedByDescending { it.publishedAt }
+                        .map { it.id }
+
+                    if (eligibleNewIds.isNotEmpty()) {
+                        val addedCount = queueDao.prependNewEpisodesNewestFirst(eligibleNewIds, now)
+                        if (addedCount > 0) {
+                            preferencesDataStore.setQueueUpdatedAt(now)
+                            val settings = preferencesDataStore.settings.first()
+                            if (settings.autoDownloadEnabled) {
+                                workScheduler.enqueueAutoDownloadChain(wifiOnly = settings.autoDownloadWifiOnly)
+                            }
+                            workScheduler.enqueueSyncIfEnabled()
+                        }
+                    }
+                }
+                newlyInsertedIds
             }
         }
     }

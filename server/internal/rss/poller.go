@@ -241,10 +241,17 @@ func (p *Poller) SearchItunes(ctx context.Context, query string) ([]SearchResult
 	}
 
 	out := make([]SearchResult, 0, len(payload.Results))
+	seenFeeds := make(map[string]struct{}, len(payload.Results))
 	for _, r := range payload.Results {
-		if strings.TrimSpace(r.FeedURL) == "" || strings.TrimSpace(r.CollectionName) == "" {
+		feedURL := strings.TrimSpace(r.FeedURL)
+		if feedURL == "" || strings.TrimSpace(r.CollectionName) == "" {
 			continue
 		}
+		normKey := strings.ToLower(feedURL)
+		if _, dup := seenFeeds[normKey]; dup {
+			continue
+		}
+		seenFeeds[normKey] = struct{}{}
 		art := r.ArtworkURL600
 		if art == "" {
 			art = r.ArtworkURL100
@@ -253,7 +260,7 @@ func (p *Poller) SearchItunes(ctx context.Context, query string) ([]SearchResult
 			CollectionID: r.CollectionID,
 			Title:        r.CollectionName,
 			Author:       r.ArtistName,
-			FeedURL:      strings.TrimSpace(r.FeedURL),
+			FeedURL:      feedURL,
 			ArtworkURL:   art,
 			PrimaryGenre: r.PrimaryGenre,
 		})

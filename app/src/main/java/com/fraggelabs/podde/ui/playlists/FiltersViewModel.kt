@@ -13,6 +13,7 @@ import com.fraggelabs.podde.data.storage.DownloadProgressStore
 import com.fraggelabs.podde.ui.podcasts.UiText
 import com.fraggelabs.podde.worker.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,11 +24,14 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 
 enum class SmartPlaylistTab(@StringRes val labelRes: Int) {
     NEW_RELEASES(R.string.tab_new_releases),
-    IN_PROGRESS(R.string.tab_in_progress)
+    IN_PROGRESS(R.string.tab_in_progress),
+    DOWNLOADED(R.string.tab_downloaded)
 }
 
 sealed interface FiltersUndoAction {
@@ -44,6 +48,8 @@ data class FiltersUiState(
     val selectedTab: SmartPlaylistTab = SmartPlaylistTab.NEW_RELEASES,
     val newReleases: List<EpisodeWithPodcast> = emptyList(),
     val inProgress: List<EpisodeWithPodcast> = emptyList(),
+    val downloaded: List<EpisodeWithPodcast> = emptyList(),
+    val downloadedTotalBytes: Long = 0L,
     val isRefreshing: Boolean = false,
     val feedback: FiltersFeedback? = null
 )
@@ -70,17 +76,48 @@ class FiltersViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { days -> episodeRepository.observeNewReleases(days) }
 
-    val uiState: StateFlow<FiltersUiState> = combine(
-        selectedTab,
+    private data class EpisodeBuckets(
+        val newReleases: List<EpisodeWithPodcast>,
+        val inProgress: List<EpisodeWithPodcast>,
+        val downloaded: List<EpisodeWithPodcast>,
+        val downloadedBytes: Long
+    )
+
+    private val episodeBucketsFlow = combine(
         newReleasesFlow,
         episodeRepository.observeInProgress(),
-        isRefreshing,
-        feedback
-    ) { tab, newReleases, inProgress, refreshing, fb ->
-        FiltersUiState(
-            selectedTab = tab,
+        episodeRepository.observeDownloaded()
+    ) { newReleases, inProgress, downloaded ->
+        val totalBytes = withContext(Dispatchers.IO) {
+            downloaded.sumOf { item ->
+                val path = item.episode.localFilePath
+                if (!path.isNullOrBlank()) {
+                    File(path).takeIf { it.exists() }?.length() ?: item.episode.audioSizeBytes.coerceAtLeast(0L)
+                } else {
+                    0L
+                }
+            }
+        }
+        EpisodeBuckets(
             newReleases = newReleases,
             inProgress = inProgress,
+            downloaded = downloaded,
+            downloadedBytes = totalBytes
+        )
+    }
+
+    val uiState: StateFlow<FiltersUiState> = combine(
+        selectedTab,
+        episodeBucketsFlow,
+        isRefreshing,
+        feedback
+    ) { tab, buckets, refreshing, fb ->
+        FiltersUiState(
+            selectedTab = tab,
+            newReleases = buckets.newReleases,
+            inProgress = buckets.inProgress,
+            downloaded = buckets.downloaded,
+            downloadedTotalBytes = buckets.downloadedBytes,
             isRefreshing = refreshing,
             feedback = fb
         )
@@ -151,6 +188,7 @@ class FiltersViewModel @Inject constructor(
 
     fun downloadEpisode(episodeId: Long) {
         viewModelScope.launch {
+            queueRepository.ensureQueued(episodeId)
             workScheduler.enqueueManualDownload(episodeId)
             feedback.value = FiltersFeedback(UiText.Res(R.string.feedback_downloading))
         }

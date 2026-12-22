@@ -7,6 +7,7 @@ import com.fraggelabs.podde.core.database.model.QueueEpisodeItem
 import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
 import com.fraggelabs.podde.worker.WorkScheduler
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,6 +28,9 @@ class EpisodeRepository @Inject constructor(
 
     fun observeInProgress(): Flow<List<EpisodeWithPodcast>> =
         episodeDao.observeInProgress()
+
+    fun observeDownloaded(): Flow<List<EpisodeWithPodcast>> =
+        episodeDao.observeDownloaded()
 
     fun observeEpisodesForPodcast(podcastId: Long): Flow<List<EpisodeWithPodcast>> =
         episodeDao.observeEpisodesForPodcast(podcastId)
@@ -102,31 +106,48 @@ class QueueRepository @Inject constructor(
 
     suspend fun addPlayNext(episodeId: Long) {
         queueDao.addPlayNext(episodeId)
-        touchQueueAndSync()
+        touchQueueAndSync(triggerAutoDownload = true)
     }
 
     suspend fun addPlayLast(episodeId: Long) {
         queueDao.addPlayLast(episodeId)
-        touchQueueAndSync()
+        touchQueueAndSync(triggerAutoDownload = true)
+    }
+
+    /**
+     * Ensures [episodeId] is present in Up Next without disturbing its position if already queued.
+     * Used when manually downloading an episode so downloaded episodes appear in Up Next.
+     */
+    suspend fun ensureQueued(episodeId: Long) {
+        val added = queueDao.prependNewEpisodesNewestFirst(listOf(episodeId))
+        if (added > 0) {
+            touchQueueAndSync(triggerAutoDownload = false)
+        }
     }
 
     suspend fun removeFromQueue(episodeId: Long) {
         queueDao.removeAndCompact(episodeId)
-        touchQueueAndSync()
+        touchQueueAndSync(triggerAutoDownload = false)
     }
 
     suspend fun reorderQueue(orderedEpisodeIds: List<Long>) {
         queueDao.reorder(orderedEpisodeIds)
-        touchQueueAndSync()
+        touchQueueAndSync(triggerAutoDownload = true)
     }
 
     suspend fun clearQueue() {
         queueDao.clearAll()
-        touchQueueAndSync()
+        touchQueueAndSync(triggerAutoDownload = false)
     }
 
-    private suspend fun touchQueueAndSync() {
+    private suspend fun touchQueueAndSync(triggerAutoDownload: Boolean) {
         preferencesDataStore.setQueueUpdatedAt(System.currentTimeMillis())
+        if (triggerAutoDownload) {
+            val settings = preferencesDataStore.settings.first()
+            if (settings.autoDownloadEnabled) {
+                workScheduler.enqueueAutoDownloadChain(wifiOnly = settings.autoDownloadWifiOnly)
+            }
+        }
         workScheduler.enqueueSyncIfEnabled()
     }
 }

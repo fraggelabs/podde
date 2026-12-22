@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.fraggelabs.podde.core.database.dao.EpisodeDao
+import com.fraggelabs.podde.core.database.dao.QueueDao
 import com.fraggelabs.podde.core.database.entity.DownloadStatus
 import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
 import com.fraggelabs.podde.data.storage.EpisodeFileManager
@@ -18,6 +19,7 @@ class StorageCleanupWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val episodeDao: EpisodeDao,
+    private val queueDao: QueueDao,
     private val preferencesDataStore: UserPreferencesDataStore,
     private val fileManager: EpisodeFileManager,
     private val playbackController: PlaybackController
@@ -26,15 +28,16 @@ class StorageCleanupWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val settings = preferencesDataStore.settings.first()
         val downloaded = episodeDao.getDownloadedEpisodeRecords()
+        val queuedIds = queueDao.getQueuedEpisodeIds().toSet()
         val activeEpisodeId = playbackController.uiState.value.currentEpisode?.episode?.id
         val now = System.currentTimeMillis()
 
         val toDelete = StorageRetentionPlanner.selectEpisodesToDelete(
             downloaded = downloaded,
             autoDeleteMode = settings.autoDeleteMode,
-            globalKeepLatestPerShow = settings.keepLatestDownloadsPerShow,
             nowMs = now,
-            activeEpisodeId = activeEpisodeId
+            activeEpisodeId = activeEpisodeId,
+            queuedEpisodeIds = queuedIds
         )
 
         val deletedIds = mutableSetOf<Long>()

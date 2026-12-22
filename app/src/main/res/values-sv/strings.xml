@@ -2,135 +2,139 @@
 <resources>
     <string name="app_name">Podde</string>
 
-    <!-- Navigation -->
+    <!-- Navigering -->
     <string name="nav_listen">Lyssna</string>
     <string name="nav_up_next">På tur</string>
     <string name="nav_podcasts">Poddar</string>
     <string name="cd_back">Tillbaka</string>
     <string name="cd_settings">Inställningar</string>
     <string name="cd_clear">Rensa</string>
-    <string name="cd_more_options">Fler alternativ</string>
+    <string name="cd_more_options">Fler val</string>
     <string name="action_cancel">Avbryt</string>
     <string name="action_undo">Ångra</string>
     <string name="action_retry">Försök igen</string>
 
-    <!-- Dates & Durations -->
+    <!-- Datum & längd -->
     <string name="date_today">Idag</string>
     <string name="date_yesterday">Igår</string>
-    <string name="date_days_ago">%1$dd sedan</string>
+    <string name="date_days_ago">%1$d d sedan</string>
     <string name="duration_played">Lyssnad</string>
     <string name="duration_left">%1$s kvar</string>
 
-    <!-- Listen / Smart Playlists -->
-    <string name="tab_new_releases">Nya avsnitt</string>
+    <!-- Lyssna -->
+    <string name="tab_new_releases">Nya</string>
     <string name="tab_in_progress">Påbörjade</string>
-    <string name="empty_new_releases_title">Helt ikapp</string>
-    <string name="empty_new_releases_body">Prenumerera på poddar under fliken Poddar så fylls Nya avsnitt på automatiskt.</string>
+    <string name="tab_downloaded">Nedladdade</string>
+    <string name="empty_new_releases_title">Inget nytt just nu</string>
+    <string name="empty_new_releases_body">Lägg till poddar under fliken Poddar så dyker nya avsnitt upp här automatiskt.</string>
     <string name="empty_in_progress_title">Inget påbörjat</string>
-    <string name="empty_in_progress_body">Avsnitt som du börjar lyssna på dyker upp här automatiskt.</string>
+    <string name="empty_in_progress_body">Avsnitt som du börjat lyssna på sparas här automatiskt så du enkelt kan fortsätta.</string>
+    <string name="empty_downloaded_title">Inga nedladdade avsnitt</string>
+    <string name="empty_downloaded_body">Alla avsnitt du laddar ner (automatiskt via På tur eller manuellt) samlas här så du enkelt ser vad som finns offline.</string>
     <string name="action_play">Spela</string>
     <string name="action_pause">Pausa</string>
     <string name="action_resume">Fortsätt</string>
-    <string name="action_play_next">Spela nästa</string>
+    <string name="action_play_next">Spela härnäst</string>
     <string name="action_play_last">Lägg sist i kön</string>
-    <string name="action_mark_played">Markera lyssnad</string>
-    <string name="action_mark_unplayed">Markera olyssnad</string>
+    <string name="action_mark_played">Markera som lyssnad</string>
+    <string name="action_mark_unplayed">Markera som olyssnad</string>
     <string name="action_mark_older_played">Markera äldre som lyssnade</string>
     <string name="action_mark_all_played">Markera alla som lyssnade</string>
     <string name="action_mark_all_unplayed">Markera alla som olyssnade</string>
     <string name="action_archive">Arkivera</string>
-    <string name="feedback_added_play_next">Tillagd som nästa</string>
+    <string name="feedback_added_play_next">Tillagd som nästa i kön</string>
     <string name="feedback_added_play_last">Tillagd sist i kön</string>
     <string name="feedback_marked_played">Markerad som lyssnad</string>
     <string name="feedback_marked_unplayed">Markerad som olyssnad</string>
     <string name="feedback_marked_count_played">Markerade %1$d avsnitt som lyssnade</string>
     <string name="feedback_marked_count_unplayed">Markerade %1$d avsnitt som olyssnade</string>
     <string name="feedback_all_already_played">Alla avsnitt är redan markerade som lyssnade</string>
-    <string name="feedback_archived">Arkiverad</string>
-    <string name="feedback_downloading">Laddar ner avsnitt</string>
+    <string name="feedback_archived">Arkiverat</string>
+    <string name="feedback_downloading">Laddar ner avsnitt…</string>
     <string name="feedback_download_removed">Nedladdning borttagen</string>
-    <string name="feedback_refresh_failed">Uppdatering misslyckades</string>
+    <string name="feedback_refresh_failed">Kunde inte uppdatera</string>
     <string name="feedback_new_episode_one">1 nytt avsnitt</string>
     <string name="feedback_new_episodes_many">%1$d nya avsnitt</string>
 
-    <!-- Up Next Queue -->
+    <!-- På tur (Spelkö) -->
     <string name="empty_queue_title">Spelkön är tom</string>
-    <string name="empty_queue_body">Lägg till avsnitt från Lyssna eller Poddar och dra för att ändra ordning.</string>
+    <string name="empty_queue_body">Nya avsnitt från dina poddar hamnar här automatiskt. Äldst hamnar längst ner och spelas först.</string>
     <string name="queue_hint">Dra för att ändra ordning · Svep för att ta bort</string>
+    <string name="queue_next_badge">Nästa</string>
     <string name="queue_count_one">1 avsnitt</string>
     <string name="queue_count_many">%1$d avsnitt</string>
     <string name="queue_speed_suffix"> i %1$.1fx</string>
     <string name="queue_removed_snackbar">Borttagen från På tur</string>
-    <string name="dialog_clear_queue_title">Rensa spelkön?</string>
-    <string name="dialog_clear_queue_body">Ta bort alla %1$d avsnitt från din spelkö?</string>
-    <string name="action_clear">Rensa</string>
-    <string name="cd_clear_queue">Rensa spelkön</string>
+    <string name="dialog_clear_queue_title">Töm spelkön?</string>
+    <string name="dialog_clear_queue_body">Vill du ta bort alla %1$d avsnitt från På tur?</string>
+    <string name="action_clear">Töm</string>
+    <string name="cd_clear_queue">Töm spelkön</string>
     <string name="cd_drag_reorder">Dra för att ändra ordning</string>
     <string name="cd_remove">Ta bort</string>
 
-    <!-- Podcasts & Add Podcast -->
+    <!-- Poddar & Lägg till podd -->
     <string name="cd_add_podcast">Lägg till podd</string>
-    <string name="empty_podcasts_title">Ditt bibliotek är tomt</string>
-    <string name="empty_podcasts_body">Sök efter en podd eller klistra in en RSS-länk för att bygga ditt privata offline-bibliotek.</string>
+    <string name="empty_podcasts_title">Inga poddar än</string>
+    <string name="empty_podcasts_body">Sök efter en podd eller klistra in en RSS-länk för att komma igång.</string>
     <string name="add_podcast_title">Lägg till podd</string>
-    <string name="add_podcast_placeholder">Sök poddar eller klistra in RSS-länk</string>
+    <string name="add_podcast_placeholder">Sök podd eller RSS-länk</string>
     <string name="add_podcast_direct_rss">Direkt RSS-flöde</string>
-    <string name="add_podcast_footer">Drivs av iTunes Search API &amp; direkta RSS/Atom-flöden. Tryck på ett resultat för att förhandsgranska innan du prenumererar.</string>
+    <string name="add_podcast_footer">Söker via iTunes och stöder direkta RSS/Atom-länkar. Tryck på en podd för att se avsnitt innan du lägger till den.</string>
     <string name="action_add">Lägg till</string>
     <string name="action_added">Tillagd</string>
     <string name="action_subscribe">Prenumerera</string>
     <string name="action_subscribed">Prenumererar</string>
-    <string name="action_open_library">Öppna i biblioteket</string>
-    <string name="feedback_subscribed">Prenumererar nu på %1$s</string>
-    <string name="feedback_already_subscribed">Prenumererar redan på %1$s</string>
-    <string name="error_search_failed">Sökningen misslyckades. Kontrollera anslutningen.</string>
-    <string name="error_subscribe_failed">Kunde inte prenumerera på flödet.</string>
-    <string name="error_preview_failed">Kunde inte läsa in poddflödet.</string>
+    <string name="action_open_library">Öppna podd</string>
+    <string name="feedback_subscribed">Lade till %1$s</string>
+    <string name="feedback_already_subscribed">Du prenumererar redan på %1$s</string>
+    <string name="error_search_failed">Sökningen misslyckades. Kontrollera din anslutning.</string>
+    <string name="error_subscribe_failed">Kunde inte lägga till podden.</string>
+    <string name="error_preview_failed">Kunde inte hämta poddens avsnitt.</string>
 
-    <!-- Podcast Detail & Preview -->
-    <string name="cd_refresh_feed">Uppdatera flöde</string>
-    <string name="cd_unsubscribe">Avsluta prenumeration</string>
-    <string name="action_read_more">Läs mer</string>
+    <!-- Poddvy & Förhandsgranskning -->
+    <string name="cd_refresh_feed">Uppdatera avsnitt</string>
+    <string name="cd_unsubscribe">Sluta prenumerera</string>
+    <string name="action_read_more">Visa mer</string>
     <string name="action_show_less">Visa mindre</string>
-    <string name="podcast_auto_download_title">Ladda ner nya avsnitt automatiskt</string>
-    <string name="podcast_auto_download_subtitle">Laddar bara ner avsnitt som släpps efter prenumeration</string>
+    <string name="podcast_auto_download_title">Lägg till nya avsnitt i På tur</string>
+    <string name="podcast_auto_download_subtitle">Nya framtida avsnitt hamnar automatiskt högst upp i På tur</string>
     <string name="filter_all">Alla</string>
     <string name="filter_unplayed">Olyssnade</string>
     <string name="filter_downloaded">Nedladdade</string>
-    <string name="dialog_unsubscribe_title">Avsluta prenumeration?</string>
-    <string name="dialog_unsubscribe_body">Detta tar bort %1$s och dess lokala historik från enheten.</string>
+    <string name="dialog_unsubscribe_title">Sluta prenumerera?</string>
+    <string name="dialog_unsubscribe_body">Detta tar bort %1$s samt nedladdade avsnitt och historik från mobilen.</string>
     <string name="dialog_mark_all_played_title">Markera alla som lyssnade?</string>
-    <string name="dialog_mark_all_played_show_body">Markera alla olyssnade avsnitt i %1$s som lyssnade?</string>
-    <string name="dialog_mark_all_played_global_body">Markera alla olyssnade avsnitt i samtliga prenumererade poddar som lyssnade? Smidigt direkt efter byte från en annan poddapp.</string>
+    <string name="dialog_mark_all_played_show_body">Vill du markera alla olyssnade avsnitt i %1$s som lyssnade?</string>
+    <string name="dialog_mark_all_played_global_body">Vill du markera alla olyssnade avsnitt i samtliga poddar som lyssnade? Smidigt när du precis bytt från en annan poddapp.</string>
     <string name="preview_episodes_header">Senaste avsnitten (%1$d)</string>
-    <string name="preview_loading">Läser in poddflöde…</string>
+    <string name="preview_loading">Hämtar avsnitt…</string>
 
-    <!-- Download status accessibility -->
+    <!-- Nedladdningsstatus (tillgänglighet) -->
     <string name="cd_download_episode">Ladda ner avsnitt</string>
-    <string name="cd_download_queued">Köad för nedladdning, tryck för att avbryta</string>
-    <string name="cd_downloaded_locally">Nedladdad lokalt, tryck för att ta bort</string>
-    <string name="cd_download_failed">Nedladdning misslyckades, tryck för att försöka igen</string>
+    <string name="cd_download_queued">Väntar på nedladdning, tryck för att avbryta</string>
+    <string name="cd_downloaded_locally">Nedladdad för offlinelyssning, tryck för att ta bort</string>
+    <string name="cd_download_failed">Nedladdningen misslyckades, tryck för att försöka igen</string>
 
-    <!-- Player & Sleep Timer -->
-    <string name="cd_minimize_player">Minimera spelare</string>
+    <!-- Spelare & Insomningstimer -->
+    <string name="cd_minimize_player">Minimera spelaren</string>
     <string name="cd_sleep_timer_active">Insomningstimer aktiv</string>
     <string name="cd_skip_back">Spola bakåt %1$d sekunder</string>
     <string name="cd_skip_forward">Spola framåt %1$d sekunder</string>
-    <string name="player_notes">Anteckningar</string>
+    <string name="player_notes">Detaljer</string>
     <string name="player_speed_title">Uppspelningshastighet</string>
     <string name="player_sleep_title">Insomningstimer</string>
-    <string name="player_sleep_fading">Tonar ut mjukt…</string>
-    <string name="player_sleep_end_of_ep_status">Stannar när avsnittet slutar</string>
+    <string name="player_sleep_fading">Tonar ut ljudet…</string>
+    <string name="player_sleep_end_of_ep_status">Pausar när avsnittet tar slut</string>
     <string name="player_sleep_pausing_in">Pausar om</string>
-    <string name="player_sleep_end_of_ep">Slutet av aktuellt avsnitt</string>
+    <string name="player_sleep_end_of_ep">När avsnittet slutar</string>
     <string name="player_sleep_end_pill">Slut</string>
     <string name="player_sleep_plus_5">5 min</string>
     <string name="player_sleep_turn_off">Stäng av</string>
-    <string name="player_sleep_hint">Ljudet tonar mjukt ut under de sista 10 sekunderna innan paus.</string>
-    <string name="player_show_notes_title">Avsnittsinfo</string>
-    <string name="player_no_show_notes">Ingen avsnittsbeskrivning tillgänglig.</string>
+    <string name="player_sleep_hint">Ljudet tonar mjukt ner under de sista 10 sekunderna innan det pausas.</string>
+    <string name="player_show_notes_title">Om avsnittet</string>
+    <string name="player_no_show_notes">Ingen beskrivning finns för det här avsnittet.</string>
 
-    <!-- Settings -->
+    <!-- Inställningar -->
     <string name="settings_title">Inställningar</string>
     <string name="settings_section_appearance">Utseende</string>
     <string name="settings_language">Språk</string>
@@ -141,63 +145,61 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Ljust</string>
     <string name="settings_theme_dark">Mörkt</string>
-    <string name="settings_dynamic_color_title">Dynamisk färg</string>
-    <string name="settings_dynamic_color_subtitle">Matcha bakgrundsbildens färgpalett</string>
-    <string name="settings_accent_palette">Accentpalett</string>
+    <string name="settings_dynamic_color_title">Dynamiska färger</string>
+    <string name="settings_dynamic_color_subtitle">Anpassa färgerna efter din bakgrundsbild</string>
+    <string name="settings_accent_palette">Färgtema</string>
     <string name="preset_ocean">Hav</string>
     <string name="preset_forest">Skog</string>
     <string name="preset_terracotta">Terrakotta</string>
     <string name="preset_violet">Violett</string>
-    <string name="preset_monochrome">Mono</string>
+    <string name="preset_monochrome">Gråskala</string>
 
     <string name="settings_section_downloads">Nedladdningar &amp; lagring</string>
-    <string name="settings_auto_download_title">Ladda ner nya avsnitt automatiskt</string>
-    <string name="settings_auto_download_subtitle">Laddar ner nya avsnitt från aktiverade poddar</string>
-    <string name="settings_wifi_only_title">Endast Wi-Fi</string>
-    <string name="settings_wifi_only_subtitle">Vänta på Wi-Fi före automatiska nedladdningar</string>
-    <string name="settings_on_new_subscribe">Vid ny prenumeration</string>
-    <string name="settings_option_none">Inga</string>
-    <string name="settings_option_latest_one">Senaste 1</string>
-    <string name="settings_auto_delete">Radera automatiskt efter lyssning</string>
+    <string name="settings_auto_download_title">Ladda ner allt i På tur automatiskt</string>
+    <string name="settings_auto_download_subtitle">Laddar ner alla avsnitt i På tur så de alltid är redo offline</string>
+    <string name="settings_wifi_only_title">Endast via Wi-Fi</string>
+    <string name="settings_wifi_only_subtitle">Ladda bara ner automatiskt när mobilen har Wi-Fi</string>
+    <string name="settings_auto_delete">Ta bort nedladdning efter lyssning</string>
+    <string name="settings_auto_delete_subtitle">Raderar den lokala ljudfilen från mobilen när du lyssnat klart på ett avsnitt</string>
     <string name="settings_option_off">Av</string>
     <string name="settings_option_immediately">Direkt</string>
     <string name="settings_option_after_24h">Efter 24h</string>
-    <string name="settings_keep_latest">Behåll senaste nedladdade per podd</string>
     <string name="settings_option_all">Alla</string>
-    <string name="settings_local_storage_title">Lokal ljudlagring</string>
-    <string name="settings_local_storage_used">%1$s används på enheten</string>
-    <string name="action_clear_all">Rensa alla</string>
-    <string name="dialog_clear_downloads_title">Rensa alla nedladdningar?</string>
-    <string name="dialog_clear_downloads_body">Detta raderar %1$s nedladdade ljudfiler. Dina prenumerationer och din lyssningshistorik behålls.</string>
-    <string name="feedback_downloads_cleared">Alla nedladdningar rensade</string>
+    <string name="settings_local_storage_title">Lagringsutrymme</string>
+    <string name="settings_local_storage_used">%1$s används av nedladdade avsnitt</string>
+    <string name="action_clear_all">Rensa allt</string>
+    <string name="dialog_clear_downloads_title">Ta bort alla nedladdningar?</string>
+    <string name="dialog_clear_downloads_body">Detta raderar %1$s nedladdade ljudfiler från mobilen. Dina poddar och din lyssningshistorik finns kvar.</string>
+    <string name="feedback_downloads_cleared">Alla nedladdningar borttagna</string>
 
     <string name="settings_section_playback">Uppspelning</string>
     <string name="settings_skip_back">Spola bakåt</string>
     <string name="settings_skip_forward">Spola framåt</string>
 
-    <string name="settings_section_playlists">Smarta spellistor</string>
-    <string name="settings_new_releases_window">Tidsfönster för Nya avsnitt</string>
+    <string name="settings_section_playlists">Nya avsnitt</string>
+    <string name="settings_new_releases_window">Visa avsnitt från senaste</string>
+    <string name="settings_new_releases_window_subtitle">Hur långt bakåt i tiden fliken Nya avsnitt hämtar olyssnade avsnitt</string>
 
-    <string name="settings_section_backup">Bibliotek &amp; migrering</string>
-    <string name="settings_backup_body">Flytta enkelt dina prenumerationer med vanliga OPML-filer. Import laddar aldrig ner gamla avsnitt automatiskt.</string>
-    <string name="settings_opml_busy">Bearbetar OPML-prenumerationer…</string>
+    <string name="settings_section_backup">Import, export &amp; historik</string>
+    <string name="settings_backup_body">Flytta dina poddar mellan appar med vanliga OPML-filer. Import laddar aldrig ner gamla avsnitt automatiskt.</string>
+    <string name="settings_opml_busy">Importerar poddar från OPML…</string>
     <string name="action_import_opml">Importera OPML</string>
     <string name="action_export_opml">Exportera OPML</string>
     <string name="settings_mark_all_global_title">Markera alla avsnitt som lyssnade</string>
-    <string name="settings_mark_all_global_subtitle">Rensa gammal historik i alla poddar efter byte till Podde</string>
-    <string name="feedback_opml_empty">Inga poddflöden hittades i OPML-filen</string>
-    <string name="feedback_opml_imported">Importerade %1$d poddar</string>
+    <string name="settings_mark_all_global_subtitle">Rensa gamla olyssnade avsnitt i alla poddar, t.ex. när du byter från en annan app</string>
+    <string name="feedback_opml_empty">Hittade inga poddar i OPML-filen</string>
+    <string name="feedback_opml_imported">Lade till %1$d poddar</string>
     <string name="feedback_opml_existing"> · %1$d fanns redan</string>
     <string name="feedback_opml_failed"> · %1$d misslyckades</string>
     <string name="feedback_opml_exported">Exporterade %1$d poddar</string>
-    <string name="feedback_opml_import_error">Kunde inte importera OPML</string>
-    <string name="feedback_opml_export_error">Kunde inte exportera OPML</string>
+    <string name="feedback_opml_import_error">Kunde inte importera OPML-filen</string>
+    <string name="feedback_opml_export_error">Kunde inte exportera OPML-filen</string>
 
-    <!-- Self-Hosted Sync (100% opt-in) -->
+    <!-- Egen synkserver (100 % frivilligt) -->
     <string name="settings_section_sync">Egen synkserver</string>
     <string name="settings_sync_enable_title">Synka med Podde Server</string>
-    <string name="settings_sync_enable_subtitle">Frivilligt. Synka prenumerationer, lyssningsprogress och spelkö med din egen Docker-server.</string>
-    <string name="settings_sync_server_url">Server-URL</string>
+    <string name="settings_sync_enable_subtitle">Frivilligt. Håller poddar, lyssningsläge och På tur i synk med din egen Docker-server.</string>
+    <string name="settings_sync_server_url">Serveradress</string>
     <string name="settings_sync_server_url_hint">http://192.168.1.10:7633</string>
     <string name="settings_sync_api_key">API-nyckel (PODDE_API_KEY)</string>
     <string name="settings_sync_last_synced">Senast synkad: %1$s</string>
@@ -207,8 +209,14 @@
     <string name="action_test_connection">Testa</string>
     <string name="cd_toggle_api_key_visibility">Visa eller dölj API-nyckel</string>
     <string name="feedback_sync_connected">Ansluten till Podde Server</string>
-    <string name="feedback_sync_success">Synkning klar</string>
+    <string name="feedback_sync_success">Synkningen är klar</string>
     <string name="feedback_sync_auth_error">Inloggning misslyckades – kontrollera din API-nyckel</string>
     <string name="feedback_sync_network_error">Kunde inte nå servern: %1$s</string>
-    <string name="feedback_sync_missing_fields">Fyll i både Server-URL och API-nyckel först</string>
+    <string name="feedback_sync_missing_fields">Fyll i både serveradress och API-nyckel först</string>
+
+    <!-- Nedladdningsnotiser -->
+    <string name="notification_downloads_channel">Avsnittsnedladdningar</string>
+    <string name="notification_downloads_channel_desc">Visar förlopp när poddavsnitt laddas ner för offlinelyssning.</string>
+    <string name="notification_downloads_title">Podde-nedladdningar</string>
+    <string name="notification_downloads_in_progress">Laddar ner avsnitt…</string>
 </resources>

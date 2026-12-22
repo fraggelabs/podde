@@ -122,7 +122,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":  "ok",
 		"service": "podde-server",
-		"version": "0.3.1",
+		"version": "0.4.0",
 	})
 }
 

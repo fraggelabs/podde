@@ -285,14 +285,26 @@ fun PodcastDetailScreen(
                                         checked = uiState.selectedFilter == filter,
                                         onCheckedChange = { if (it) viewModel.selectFilter(filter) },
                                         shapes = shapes,
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text(
-                                            text = "${stringResource(filter.labelRes)} ($count)",
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(
+                                                text = stringResource(filter.labelRes),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = count.toString(),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                             }

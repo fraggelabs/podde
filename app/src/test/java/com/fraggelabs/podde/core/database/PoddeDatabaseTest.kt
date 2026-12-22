@@ -210,30 +210,35 @@ class PoddeDatabaseTest {
             }
         )
 
-        queueDao.addPlayLast(ids[0])
-        queueDao.addPlayLast(ids[1])
-        queueDao.addPlayNext(ids[2]) // Should move to position 0, shifting others cleanly
+        // Play Last places at top (position 0); Play Next places at bottom (plays immediately next!)
+        queueDao.addPlayLast(ids[0]) // [0]
+        queueDao.addPlayLast(ids[1]) // [1, 0]
+        queueDao.addPlayNext(ids[2]) // [1, 0, 2] -> 2 is at the bottom (next to play!)
 
         var queue = queueDao.observeQueue().first()
-        assertEquals(listOf(ids[2], ids[0], ids[1]), queue.map { it.episode.id })
+        assertEquals(listOf(ids[1], ids[0], ids[2]), queue.map { it.episode.id })
         assertEquals(listOf(0, 1, 2), queue.map { it.queuePosition })
 
-        // Drag-to-reorder: [ids[1], ids[2], ids[0]]
-        queueDao.reorder(listOf(ids[1], ids[2], ids[0]))
+        // Queued auto-download fetches bottom-up (oldest / played-next first!)
+        assertEquals(listOf(ids[2], ids[0], ids[1]), episodeDao.getQueuedEpisodeIdsToDownload())
+
+        // Drag-to-reorder: [ids[0], ids[2], ids[1]]
+        queueDao.reorder(listOf(ids[0], ids[2], ids[1]))
         queue = queueDao.observeQueue().first()
-        assertEquals(listOf(ids[1], ids[2], ids[0]), queue.map { it.episode.id })
+        assertEquals(listOf(ids[0], ids[2], ids[1]), queue.map { it.episode.id })
         assertEquals(listOf(0, 1, 2), queue.map { it.queuePosition })
 
         // Remove middle and compact positions
         queueDao.removeAndCompact(ids[2])
         queue = queueDao.observeQueue().first()
-        assertEquals(listOf(ids[1], ids[0]), queue.map { it.episode.id })
+        assertEquals(listOf(ids[0], ids[1]), queue.map { it.episode.id })
         assertEquals(listOf(0, 1), queue.map { it.queuePosition })
 
-        // Undo removal restores episode at exact prior index
-        queueDao.reorder(listOf(ids[1], ids[2], ids[0]))
+        // Prepending newly released episodes adds newest to top while preserving older at bottom
+        val prepended = queueDao.prependNewEpisodesNewestFirst(listOf(ids[2], ids[0]))
+        assertEquals(1, prepended) // ids[0] already in queue -> skipped
         queue = queueDao.observeQueue().first()
-        assertEquals(listOf(ids[1], ids[2], ids[0]), queue.map { it.episode.id })
+        assertEquals(listOf(ids[2], ids[0], ids[1]), queue.map { it.episode.id })
         assertEquals(listOf(0, 1, 2), queue.map { it.queuePosition })
     }
 
@@ -375,6 +380,29 @@ class PoddeDatabaseTest {
         tombstoneDao.upsert(SyncTombstoneEntity("https://example.com/old", t2))
         assertEquals(1, tombstoneDao.getDeletedSince(t1).size)
         assertEquals(0, tombstoneDao.getDeletedSince(t2).size)
+    }
+
+    @Test
+    fun observeDownloaded_tracksDownloadedAndQueuedEpisodesReactively() = runTest {
+        val now = 1_766_000_000_000L
+        val showId = podcastDao.insert(
+            PodcastEntity(feedUrl = "https://example.com/dl", title = "DL Show", subscribedAt = now)
+        )
+        val ids = episodeDao.upsertPreservingLocalState(
+            listOf(
+                EpisodeEntity(podcastId = showId, guid = "dl-1", title = "Ep 1", audioUrl = "https://dl/1.mp3", publishedAt = now - 2_000L),
+                EpisodeEntity(podcastId = showId, guid = "dl-2", title = "Ep 2", audioUrl = "https://dl/2.mp3", publishedAt = now - 1_000L)
+            )
+        )
+
+        assertTrue(episodeDao.observeDownloaded().first().isEmpty())
+
+        episodeDao.updateDownloadState(ids[0], DownloadStatus.DOWNLOADED, "/files/1.mp3", now + 100L)
+        episodeDao.updateDownloadState(ids[1], DownloadStatus.QUEUED, null, null)
+        assertEquals(2, episodeDao.observeDownloaded().first().size)
+
+        episodeDao.updateDownloadState(ids[0], DownloadStatus.NOT_DOWNLOADED, null, null)
+        assertEquals(listOf(ids[1]), episodeDao.observeDownloaded().first().map { it.episode.id })
     }
 
     private fun assertTrue(condition: Boolean) {

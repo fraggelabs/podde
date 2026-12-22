@@ -60,6 +60,17 @@ interface EpisodeDao {
         SELECT e.*, p.title AS podcastTitle, p.artworkUrl AS podcastArtworkUrl
         FROM episodes e
         INNER JOIN podcasts p ON e.podcastId = p.id
+        WHERE e.downloadStatus IN ('DOWNLOADED', 'DOWNLOADING', 'QUEUED')
+        ORDER BY COALESCE(e.downloadedAt, e.publishedAt) DESC
+        """
+    )
+    fun observeDownloaded(): Flow<List<EpisodeWithPodcast>>
+
+    @Query(
+        """
+        SELECT e.*, p.title AS podcastTitle, p.artworkUrl AS podcastArtworkUrl
+        FROM episodes e
+        INNER JOIN podcasts p ON e.podcastId = p.id
         WHERE e.podcastId = :podcastId
         ORDER BY e.publishedAt DESC
         """
@@ -79,6 +90,26 @@ interface EpisodeDao {
 
     @Query("SELECT * FROM episodes WHERE id = :episodeId LIMIT 1")
     suspend fun getById(episodeId: Long): EpisodeEntity?
+
+    @Query("SELECT * FROM episodes WHERE id IN (:episodeIds)")
+    suspend fun getByIds(episodeIds: List<Long>): List<EpisodeEntity>
+
+    /**
+     * Returns queued episodes eligible for automatic offline download,
+     * ordered bottom-up (oldest / played-next first).
+     */
+    @Query(
+        """
+        SELECT e.id
+        FROM queue_items q
+        INNER JOIN episodes e ON q.episodeId = e.id
+        WHERE e.isCompleted = 0
+          AND e.isArchived = 0
+          AND e.downloadStatus IN ('NOT_DOWNLOADED', 'QUEUED')
+        ORDER BY q.position DESC
+        """
+    )
+    suspend fun getQueuedEpisodeIdsToDownload(): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAllIgnore(episodes: List<EpisodeEntity>): List<Long>

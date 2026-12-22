@@ -6,6 +6,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,17 +51,34 @@ class ItunesSearchApi @Inject constructor(
             parameter("term", trimmed)
         }.body()
 
-        return response.results
-            .filter { !it.feedUrl.isNullOrBlank() && it.collectionName.isNotBlank() }
-            .map { dto ->
-                PodcastSearchResult(
-                    collectionId = dto.collectionId,
-                    title = dto.collectionName,
-                    author = dto.artistName,
-                    feedUrl = dto.feedUrl!!.trim(),
-                    artworkUrl = dto.artworkUrl600 ?: dto.artworkUrl100.orEmpty(),
-                    primaryGenre = dto.primaryGenreName
-                )
+        return deduplicateResults(
+            response.results
+                .filter { !it.feedUrl.isNullOrBlank() && it.collectionName.isNotBlank() }
+                .map { dto ->
+                    PodcastSearchResult(
+                        collectionId = dto.collectionId,
+                        title = dto.collectionName,
+                        author = dto.artistName,
+                        feedUrl = dto.feedUrl!!.trim(),
+                        artworkUrl = dto.artworkUrl600 ?: dto.artworkUrl100.orEmpty(),
+                        primaryGenre = dto.primaryGenreName
+                    )
+                }
+        )
+    }
+
+    companion object {
+        /**
+         * Deduplicates iTunes search listings that share the exact same RSS feed URL
+         * (e.g., searching "börsens" returns multiple collectionIds for the same Buzzsprout feed),
+         * preventing both duplicate UI rows and LazyColumn key collisions.
+         */
+        internal fun deduplicateResults(results: List<PodcastSearchResult>): List<PodcastSearchResult> {
+            val seen = HashSet<String>(results.size)
+            return results.filter { item ->
+                val normalized = item.feedUrl.trim().lowercase(Locale.US)
+                normalized.isNotEmpty() && seen.add(normalized)
             }
+        }
     }
 }

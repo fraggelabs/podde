@@ -22,12 +22,15 @@
     <string name="duration_left">%1$s left</string>
 
     <!-- Listen / Smart Playlists -->
-    <string name="tab_new_releases">New Releases</string>
+    <string name="tab_new_releases">New</string>
     <string name="tab_in_progress">In Progress</string>
+    <string name="tab_downloaded">Downloaded</string>
     <string name="empty_new_releases_title">All caught up</string>
     <string name="empty_new_releases_body">Subscribe to podcasts in the Podcasts tab to populate New Releases automatically.</string>
     <string name="empty_in_progress_title">Nothing in progress</string>
     <string name="empty_in_progress_body">Episodes you start listening to will appear here automatically.</string>
+    <string name="empty_downloaded_title">No downloaded episodes</string>
+    <string name="empty_downloaded_body">All episodes downloaded automatically from Up Next or manually appear here for offline listening.</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
     <string name="action_resume">Resume</string>
@@ -55,8 +58,9 @@
 
     <!-- Up Next Queue -->
     <string name="empty_queue_title">Up Next is empty</string>
-    <string name="empty_queue_body">Queue episodes from Listen or Podcasts, then drag to reorder your lineup.</string>
+    <string name="empty_queue_body">New episodes from your subscribed shows appear here automatically. Oldest sits at the bottom and plays first.</string>
     <string name="queue_hint">Drag to reorder · Swipe to remove</string>
+    <string name="queue_next_badge">Next</string>
     <string name="queue_count_one">1 episode</string>
     <string name="queue_count_many">%1$d episodes</string>
     <string name="queue_speed_suffix"> at %1$.1fx</string>
@@ -73,7 +77,7 @@
     <string name="empty_podcasts_title">Your library is quiet</string>
     <string name="empty_podcasts_body">Search for a show or paste an RSS feed link to start building your private offline library.</string>
     <string name="add_podcast_title">Add Podcast</string>
-    <string name="add_podcast_placeholder">Search podcasts or paste RSS URL</string>
+    <string name="add_podcast_placeholder">Search podcasts or RSS URL</string>
     <string name="add_podcast_direct_rss">Direct RSS Feed</string>
     <string name="add_podcast_footer">Powered by iTunes Search API &amp; direct RSS/Atom feeds. Tap a result to preview before subscribing.</string>
     <string name="action_add">Add</string>
@@ -92,8 +96,8 @@
     <string name="cd_unsubscribe">Unsubscribe</string>
     <string name="action_read_more">Read more</string>
     <string name="action_show_less">Show less</string>
-    <string name="podcast_auto_download_title">Auto-download new episodes</string>
-    <string name="podcast_auto_download_subtitle">Only downloads episodes released after subscribing</string>
+    <string name="podcast_auto_download_title">Auto-add new episodes to Up Next</string>
+    <string name="podcast_auto_download_subtitle">Future episodes released after subscribing appear at the top of Up Next</string>
     <string name="filter_all">All</string>
     <string name="filter_unplayed">Unplayed</string>
     <string name="filter_downloaded">Downloaded</string>
@@ -151,18 +155,15 @@
     <string name="preset_monochrome">Mono</string>
 
     <string name="settings_section_downloads">Downloads &amp; Storage</string>
-    <string name="settings_auto_download_title">Auto-download new episodes</string>
-    <string name="settings_auto_download_subtitle">Downloads newly published episodes from enabled shows</string>
+    <string name="settings_auto_download_title">Auto-download Up Next</string>
+    <string name="settings_auto_download_subtitle">Automatically downloads all episodes in Up Next so they are always ready offline</string>
     <string name="settings_wifi_only_title">Wi-Fi only</string>
-    <string name="settings_wifi_only_subtitle">Wait for unmetered Wi-Fi before automatic downloads</string>
-    <string name="settings_on_new_subscribe">On new subscription</string>
-    <string name="settings_option_none">None</string>
-    <string name="settings_option_latest_one">Latest 1</string>
-    <string name="settings_auto_delete">Auto-delete after completion</string>
+    <string name="settings_wifi_only_subtitle">Only download automatically when connected to Wi-Fi</string>
+    <string name="settings_auto_delete">Delete download after listening</string>
+    <string name="settings_auto_delete_subtitle">Removes the local audio file from your phone once you finish an episode</string>
     <string name="settings_option_off">Off</string>
     <string name="settings_option_immediately">Immediately</string>
     <string name="settings_option_after_24h">After 24h</string>
-    <string name="settings_keep_latest">Keep latest downloaded per show</string>
     <string name="settings_option_all">All</string>
     <string name="settings_local_storage_title">Local audio storage</string>
     <string name="settings_local_storage_used">%1$s used on device</string>
@@ -175,8 +176,9 @@
     <string name="settings_skip_back">Skip Back</string>
     <string name="settings_skip_forward">Skip Forward</string>
 
-    <string name="settings_section_playlists">Smart Playlists</string>
-    <string name="settings_new_releases_window">New Releases Window</string>
+    <string name="settings_section_playlists">New Releases</string>
+    <string name="settings_new_releases_window">Show episodes from the last</string>
+    <string name="settings_new_releases_window_subtitle">Controls how far back the New Releases tab looks for unplayed episodes</string>
 
     <string name="settings_section_backup">Library &amp; Migration</string>
     <string name="settings_backup_body">Migrate your podcast subscriptions cleanly with standard OPML files. Importing never auto-downloads back catalogs.</string>
@@ -211,4 +213,10 @@
     <string name="feedback_sync_auth_error">Authentication failed — check your API key</string>
     <string name="feedback_sync_network_error">Could not reach server: %1$s</string>
     <string name="feedback_sync_missing_fields">Enter both Server URL and API key first</string>
+
+    <!-- Download notifications -->
+    <string name="notification_downloads_channel">Episode Downloads</string>
+    <string name="notification_downloads_channel_desc">Shows progress while podcast episodes download for offline listening.</string>
+    <string name="notification_downloads_title">Podde Downloads</string>
+    <string name="notification_downloads_in_progress">Downloading episodes…</string>
 </resources>

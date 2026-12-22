@@ -37,11 +37,8 @@ class AutoDownloadWorker @AssistedInject constructor(
             val settings = preferencesDataStore.settings.first()
             if (!settings.autoDownloadEnabled) return Result.success()
 
-            val candidates = episodeDao.getAutoDownloadCandidates()
-            StorageRetentionPlanner.selectEpisodesForAutoDownload(
-                candidates = candidates,
-                globalKeepLatestPerShow = settings.keepLatestDownloadsPerShow
-            )
+            // Queue-driven auto-download: download all uncompleted episodes in Up Next (oldest/bottom-most first)
+            episodeDao.getQueuedEpisodeIdsToDownload()
         }
 
         if (targetIds.isEmpty()) return Result.success()
@@ -63,7 +60,13 @@ class AutoDownloadWorker @AssistedInject constructor(
 
         // Promote to a dataSync foreground worker when actively downloading so OS does not throttle
         try {
-            setForeground(createForegroundInfo("Downloading episodes...", 0, true))
+            setForeground(
+                createForegroundInfo(
+                    appContext.getString(R.string.notification_downloads_in_progress),
+                    0,
+                    true
+                )
+            )
         } catch (_: Exception) {
             // Gracefully continue in background if foreground promotion is restricted
         }
@@ -92,7 +95,7 @@ class AutoDownloadWorker @AssistedInject constructor(
 
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle("Podde Downloads")
+            .setContentTitle(appContext.getString(R.string.notification_downloads_title))
             .setContentText(title)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -117,10 +120,10 @@ class AutoDownloadWorker @AssistedInject constructor(
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Episode Downloads",
+                appContext.getString(R.string.notification_downloads_channel),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Shows progress while podcast episodes download for offline listening."
+                description = appContext.getString(R.string.notification_downloads_channel_desc)
                 setShowBadge(false)
             }
             manager.createNotificationChannel(channel)

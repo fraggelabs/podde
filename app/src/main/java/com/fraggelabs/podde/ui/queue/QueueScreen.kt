@@ -77,9 +77,12 @@ import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.common.TimeFormatters
 import com.fraggelabs.podde.core.database.model.QueueEpisodeItem
 import com.fraggelabs.podde.core.designsystem.components.ArtworkImage
+import com.fraggelabs.podde.core.designsystem.components.DownloadStatusButton
 import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
 import com.fraggelabs.podde.data.repository.QueueRepository
+import com.fraggelabs.podde.data.storage.DownloadProgressStore
 import com.fraggelabs.podde.playback.PlaybackQueueSync
+import com.fraggelabs.podde.worker.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -106,10 +109,14 @@ data class QueueUiState(
 @HiltViewModel
 class QueueViewModel @Inject constructor(
     private val queueRepository: QueueRepository,
+    private val workScheduler: WorkScheduler,
+    downloadProgressStore: DownloadProgressStore,
     preferencesDataStore: UserPreferencesDataStore
 ) : ViewModel() {
 
     private val pendingUndo = MutableStateFlow<QueueRemovalUndo?>(null)
+
+    val downloadProgress: StateFlow<Map<Long, Float>> = downloadProgressStore.progressByEpisodeId
 
     val uiState: StateFlow<QueueUiState> = combine(
         queueRepository.observeQueue(),
@@ -137,15 +144,27 @@ class QueueViewModel @Inject constructor(
         }
     }
 
-    fun removeFromQueue(item: QueueEpisodeItem) {
+    fun removeFromQueue(item: QueueEpisodeItem, activeEpisodeId: Long?) {
+        val previousPending = pendingUndo.value
         val snapshotIds = uiState.value.items.map { it.episode.id }
         viewModelScope.launch {
+            if (previousPending != null && previousPending.episodeId != activeEpisodeId) {
+                workScheduler.deleteDownload(previousPending.episodeId)
+            }
             queueRepository.removeFromQueue(item.episode.id)
             pendingUndo.value = QueueRemovalUndo(
                 episodeId = item.episode.id,
                 title = item.episode.title,
                 previousOrderedIds = snapshotIds
             )
+        }
+    }
+
+    fun finalizeRemoval(episodeId: Long, activeEpisodeId: Long?) {
+        viewModelScope.launch {
+            if (episodeId != activeEpisodeId) {
+                workScheduler.deleteDownload(episodeId)
+            }
         }
     }
 
@@ -159,8 +178,26 @@ class QueueViewModel @Inject constructor(
         pendingUndo.value = null
     }
 
-    fun clearQueue() {
-        viewModelScope.launch { queueRepository.clearQueue() }
+    fun downloadEpisode(episodeId: Long) {
+        viewModelScope.launch {
+            workScheduler.enqueueManualDownload(episodeId)
+        }
+    }
+
+    fun deleteDownload(episodeId: Long) {
+        viewModelScope.launch {
+            workScheduler.deleteDownload(episodeId)
+        }
+    }
+
+    fun clearQueue(activeEpisodeId: Long?) {
+        val idsToDelete = uiState.value.items
+            .map { it.episode.id }
+            .filter { it != activeEpisodeId }
+        viewModelScope.launch {
+            queueRepository.clearQueue()
+            idsToDelete.forEach { id -> workScheduler.deleteDownload(id) }
+        }
     }
 }
 
@@ -174,6 +211,7 @@ fun QueueScreen(
     viewModel: QueueViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val downloadProgress by viewModel.downloadProgress.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val haptics = LocalHapticFeedback.current
@@ -202,6 +240,8 @@ fun QueueScreen(
         )
         if (result == SnackbarResult.ActionPerformed) {
             viewModel.undoRemoval(undo)
+        } else {
+            viewModel.finalizeRemoval(undo.episodeId, activeEpisodeId)
         }
         viewModel.consumeUndo()
     }
@@ -280,10 +320,11 @@ fun QueueScreen(
                 itemsIndexed(
                     items = displayedItems,
                     key = { _, item -> item.episode.id }
-                ) { _, item ->
+                ) { index, item ->
                     val epId = item.episode.id
                     val isDragging = draggingEpisodeId == epId
                     val isCurrentPlaying = epId == activeEpisodeId && isPlaying
+                    val isNextUp = index == displayedItems.lastIndex && !isCurrentPlaying
 
                     val elevation by animateDpAsState(
                         targetValue = if (isDragging) 10.dp else 0.dp,
@@ -297,7 +338,7 @@ fun QueueScreen(
                     val dismissState = rememberSwipeToDismissBoxState()
                     LaunchedEffect(dismissState.currentValue) {
                         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                            viewModel.removeFromQueue(item)
+                            viewModel.removeFromQueue(item, activeEpisodeId)
                         }
                     }
 
@@ -412,6 +453,21 @@ fun QueueScreen(
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
+                                    if (isNextUp) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(bottom = 3.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.queue_next_badge),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
                                     Text(
                                         text = item.episode.title,
                                         style = MaterialTheme.typography.titleSmall,
@@ -434,7 +490,12 @@ fun QueueScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(6.dp))
+                                DownloadStatusButton(
+                                    status = item.episode.downloadStatus,
+                                    liveProgress = downloadProgress[epId],
+                                    onDownload = { viewModel.downloadEpisode(epId) },
+                                    onDeleteOrCancel = { viewModel.deleteDownload(epId) }
+                                )
                                 FilledTonalIconButton(onClick = { onPlayEpisode(epId) }) {
                                     Icon(
                                         imageVector = if (isCurrentPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -460,7 +521,7 @@ fun QueueScreen(
                 TextButton(
                     onClick = {
                         showClearDialog = false
-                        viewModel.clearQueue()
+                        viewModel.clearQueue(activeEpisodeId)
                     }
                 ) {
                     Text(
