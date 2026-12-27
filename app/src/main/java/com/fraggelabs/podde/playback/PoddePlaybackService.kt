@@ -14,9 +14,11 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import com.fraggelabs.podde.MainActivity
+import com.fraggelabs.podde.R
 import com.fraggelabs.podde.core.database.dao.EpisodeDao
 import com.fraggelabs.podde.core.database.dao.QueueDao
 import com.fraggelabs.podde.core.database.model.EpisodeWithPodcast
@@ -62,6 +64,13 @@ class PoddePlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+
+        val notificationProvider = DefaultMediaNotificationProvider.Builder(this)
+            .build()
+            .apply {
+                setSmallIcon(R.drawable.ic_notification_podde)
+            }
+        setMediaNotificationProvider(notificationProvider)
 
         val httpDataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
         val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)

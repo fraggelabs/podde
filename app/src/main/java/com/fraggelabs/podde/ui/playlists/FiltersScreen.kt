@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -86,6 +89,7 @@ fun FiltersScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val pullRefreshState = rememberPullToRefreshState()
+    val listState = rememberLazyListState()
     val context = LocalContext.current
 
     LaunchedEffect(uiState.feedback) {
@@ -108,7 +112,6 @@ fun FiltersScreen(
     }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             LargeTopAppBar(
@@ -125,10 +128,13 @@ fun FiltersScreen(
             )
         }
     ) { innerPadding ->
+        // Attach scrollBehavior INSIDE PullToRefreshBox so upward scrolls expand LargeTopAppBar
+        // before PullToRefreshBox can consume overscroll, and disable pull-to-refresh while collapsed.
         PullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
             onRefresh = viewModel::refreshAll,
             state = pullRefreshState,
+            enabled = scrollBehavior.state.collapsedFraction < 0.01f || uiState.isRefreshing,
             indicator = {
                 PullToRefreshDefaults.LoadingIndicator(
                     state = pullRefreshState,
@@ -140,7 +146,11 @@ fun FiltersScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+            ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                     modifier = Modifier
@@ -192,6 +202,7 @@ fun FiltersScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
                             .padding(horizontal = 32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
@@ -229,6 +240,7 @@ fun FiltersScreen(
                     }
                 } else {
                     LazyColumn(
+                        state = listState,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
@@ -293,8 +305,12 @@ private fun SmartPlaylistEpisodeCard(
     val dateText = remember(ep.publishedAt, context) {
         TimeFormatters.formatPublishedDate(context, ep.publishedAt)
     }
-    val durationText = remember(ep.durationMs, ep.playbackPositionMs, context) {
-        TimeFormatters.formatRemainingHuman(context, ep.durationMs, ep.playbackPositionMs)
+    val durationText = remember(ep.durationMs, ep.playbackPositionMs, ep.isCompleted, context) {
+        if (ep.isCompleted) {
+            context.getString(R.string.duration_played)
+        } else {
+            TimeFormatters.formatRemainingHuman(context, ep.durationMs, ep.playbackPositionMs)
+        }
     }
 
     Surface(
@@ -341,7 +357,7 @@ private fun SmartPlaylistEpisodeCard(
                 }
             }
 
-            if (ep.playbackPositionMs >= 5_000L && ep.durationMs > 0L) {
+            if (!ep.isCompleted && ep.playbackPositionMs >= 1_000L && ep.durationMs > 0L) {
                 Spacer(modifier = Modifier.height(10.dp))
                 LinearWavyProgressIndicator(
                     progress = { (ep.playbackPositionMs.toFloat() / ep.durationMs.toFloat()).coerceIn(0f, 1f) },

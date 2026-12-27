@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="58"
+    android:viewportHeight="58">
+    <!-- Crisp monochrome Podde alien-in-pod icon for status bar and media playback notification -->
+    <group
+        android:translateX="-25"
+        android:translateY="-25.5">
+        <!-- Headphone band -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.8"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000"
+            android:pathData="M36.5,51 A17.5,17.5 0 0,1 71.5,51" />
+        <!-- Left & right headphone ear cups -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M32.5,47 h5 a2,2 0 0,1 2,2 v9 a2,2 0 0,1 -2,2 h-5 a3,3 0 0,1 -3,-3 v-7 a3,3 0 0,1 3,-3 z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M70.5,47 h5 a3,3 0 0,1 3,3 v7 a3,3 0 0,1 -3,3 h-5 a2,2 0 0,1 -2,-2 v-9 a2,2 0 0,1 2,-2 z" />
+        <!-- Alien head with eye cutouts -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M54,41 a12,10.5 0 1,0 0,21 a12,10.5 0 1,0 0,-21 z M49.2,49.5 a2,2 0 1,0 0,4 a2,2 0 1,0 0,-4 z M58.8,49.5 a2,2 0 1,0 0,4 a2,2 0 1,0 0,-4 z" />
+        <!-- Antenna -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M54,33.5 a2.7,2.7 0 1,0 0,5.4 a2.7,2.7 0 1,0 0,-5.4 z M52.8,38 h2.4 v4 h-2.4 z" />
+        <!-- UFO pod saucer -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M29,69 C29,64 40,62.5 54,62.5 C68,62.5 79,64 79,69 C79,74.5 68,78 54,78 C40,78 29,74.5 29,69 Z" />
+    </group>
+</vector>

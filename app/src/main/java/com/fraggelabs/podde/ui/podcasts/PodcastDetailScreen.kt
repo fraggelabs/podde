@@ -33,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -398,6 +399,7 @@ fun PodcastDetailScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PodcastEpisodeRow(
     item: EpisodeWithPodcast,
@@ -417,9 +419,14 @@ private fun PodcastEpisodeRow(
     val dateLabel = remember(ep.publishedAt, context) {
         TimeFormatters.formatPublishedDate(context, ep.publishedAt)
     }
-    val durationLabel = remember(ep.durationMs, ep.playbackPositionMs, context) {
-        TimeFormatters.formatRemainingHuman(context, ep.durationMs, ep.playbackPositionMs)
+    val durationLabel = remember(ep.durationMs, ep.playbackPositionMs, ep.isCompleted, context) {
+        if (ep.isCompleted) {
+            context.getString(R.string.duration_played)
+        } else {
+            TimeFormatters.formatRemainingHuman(context, ep.durationMs, ep.playbackPositionMs)
+        }
     }
+    val showProgress = !ep.isCompleted && ep.playbackPositionMs >= 1_000L && ep.durationMs > 0L
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -431,110 +438,118 @@ private fun PodcastEpisodeRow(
         onClick = onPlayClick,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (dateLabel.isNotBlank()) {
-                        Text(
-                            text = dateLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (durationLabel.isNotBlank()) {
-                        Text(
-                            text = "· $durationLabel",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    if (ep.isCompleted) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = stringResource(R.string.duration_played),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = ep.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = if (ep.isCompleted) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
-                )
-            }
-            DownloadStatusButton(
-                status = ep.downloadStatus,
-                liveProgress = liveDownloadProgress,
-                onDownload = onDownloadClick,
-                onDeleteOrCancel = onDeleteDownloadClick
-            )
-            FilledTonalIconButton(onClick = onPlayClick) {
-                Icon(
-                    imageVector = if (isCurrentlyPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = stringResource(
-                        if (isCurrentlyPlaying) R.string.action_pause else R.string.action_play
-                    )
-                )
-            }
-            IconButton(onClick = { menuExpanded = true }) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = stringResource(R.string.cd_more_options)
-                )
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_play_next)) },
-                        onClick = {
-                            menuExpanded = false
-                            onPlayNext()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_play_last)) },
-                        onClick = {
-                            menuExpanded = false
-                            onPlayLast()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (dateLabel.isNotBlank()) {
                             Text(
-                                stringResource(
-                                    if (ep.isCompleted) R.string.action_mark_unplayed else R.string.action_mark_played
-                                )
+                                text = dateLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onToggleCompleted()
                         }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_mark_older_played)) },
-                        onClick = {
-                            menuExpanded = false
-                            onMarkOlderPlayed()
+                        if (durationLabel.isNotBlank()) {
+                            Text(
+                                text = "· $durationLabel",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (ep.isCompleted) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = stringResource(R.string.duration_played),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = ep.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (ep.isCompleted) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
                         }
                     )
                 }
+                DownloadStatusButton(
+                    status = ep.downloadStatus,
+                    liveProgress = liveDownloadProgress,
+                    onDownload = onDownloadClick,
+                    onDeleteOrCancel = onDeleteDownloadClick
+                )
+                FilledTonalIconButton(onClick = onPlayClick) {
+                    Icon(
+                        imageVector = if (isCurrentlyPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(
+                            if (isCurrentlyPlaying) R.string.action_pause else R.string.action_play
+                        )
+                    )
+                }
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(R.string.cd_more_options)
+                    )
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_play_next)) },
+                            onClick = {
+                                menuExpanded = false
+                                onPlayNext()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_play_last)) },
+                            onClick = {
+                                menuExpanded = false
+                                onPlayLast()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (ep.isCompleted) R.string.action_mark_unplayed else R.string.action_mark_played
+                                    )
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onToggleCompleted()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_mark_older_played)) },
+                            onClick = {
+                                menuExpanded = false
+                                onMarkOlderPlayed()
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (showProgress) {
+                Spacer(modifier = Modifier.height(8.dp))
+                LinearWavyProgressIndicator(
+                    progress = { (ep.playbackPositionMs.toFloat() / ep.durationMs.toFloat()).coerceIn(0f, 1f) },
+                    amplitude = { if (isCurrentlyPlaying) 0.7f else 0f },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

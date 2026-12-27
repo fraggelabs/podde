@@ -212,6 +212,31 @@ fun PoddeAppHost(
                         ) + fadeOut(animationSpec = effectsSpec)
                     }
                 },
+                // Override Navigation Compose 2.10's default scaleOut(0.7f) predictive back transition
+                // so gesture-back never shows a shrinking screenshot artifact.
+                predictivePopEnterTransition = { swipeEdge ->
+                    if (initialState.destination.isTopLevel() && targetState.destination.isTopLevel()) {
+                        fadeIn(animationSpec = effectsSpec)
+                    } else {
+                        val direction = if (swipeEdge == 1) 1 else -1
+                        slideInHorizontally(
+                            initialOffsetX = { (it * 0.06f * direction).toInt() },
+                            animationSpec = spatialSpec
+                        ) + fadeIn(animationSpec = effectsSpec)
+                    }
+                },
+                predictivePopExitTransition = { swipeEdge ->
+                    if (initialState.destination.isTopLevel() && targetState.destination.isTopLevel()) {
+                        fadeOut(animationSpec = effectsSpec)
+                    } else {
+                        val direction = if (swipeEdge == 1) -1 else 1
+                        slideOutHorizontally(
+                            targetOffsetX = { (it * 0.18f * direction).toInt() },
+                            animationSpec = spatialSpec
+                        ) + fadeOut(animationSpec = effectsSpec)
+                    }
+                },
+                sizeTransform = null,
                 modifier = Modifier.fillMaxSize()
             ) {
                 composable<FiltersRoute> {

@@ -30,10 +30,12 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -201,7 +203,7 @@ class QueueViewModel @Inject constructor(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun QueueScreen(
     activeEpisodeId: Long?,
@@ -382,126 +384,137 @@ fun QueueScreen(
                             onClick = { onPlayEpisode(epId) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .pointerInput(epId) {
-                                            detectDragGestures(
-                                                onDragStart = {
-                                                    draggingEpisodeId = epId
-                                                    dragOffsetY = 0f
-                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                },
-                                                onDragEnd = {
-                                                    val finalOrder = displayedItems.map { it.episode.id }
-                                                    draggingEpisodeId = null
-                                                    dragOffsetY = 0f
-                                                    viewModel.reorderQueue(finalOrder)
-                                                },
-                                                onDragCancel = {
-                                                    draggingEpisodeId = null
-                                                    dragOffsetY = 0f
-                                                    displayedItems.clear()
-                                                    displayedItems.addAll(uiState.items)
-                                                },
-                                                onDrag = { change, dragAmount ->
-                                                    change.consume()
-                                                    dragOffsetY += dragAmount.y
+                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .pointerInput(epId) {
+                                                detectDragGestures(
+                                                    onDragStart = {
+                                                        draggingEpisodeId = epId
+                                                        dragOffsetY = 0f
+                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    },
+                                                    onDragEnd = {
+                                                        val finalOrder = displayedItems.map { it.episode.id }
+                                                        draggingEpisodeId = null
+                                                        dragOffsetY = 0f
+                                                        viewModel.reorderQueue(finalOrder)
+                                                    },
+                                                    onDragCancel = {
+                                                        draggingEpisodeId = null
+                                                        dragOffsetY = 0f
+                                                        displayedItems.clear()
+                                                        displayedItems.addAll(uiState.items)
+                                                    },
+                                                    onDrag = { change, dragAmount ->
+                                                        change.consume()
+                                                        dragOffsetY += dragAmount.y
 
-                                                    val currentIdx = displayedItems.indexOfFirst { it.episode.id == epId }
-                                                    if (currentIdx == -1) return@detectDragGestures
+                                                        val currentIdx = displayedItems.indexOfFirst { it.episode.id == epId }
+                                                        if (currentIdx == -1) return@detectDragGestures
 
-                                                    val visibleItems = lazyListState.layoutInfo.visibleItemsInfo
-                                                    val draggedInfo = visibleItems.firstOrNull { it.key == epId }
-                                                    val itemHeight = (draggedInfo?.size ?: 180).toFloat()
-                                                    val threshold = itemHeight * 0.6f
+                                                        val visibleItems = lazyListState.layoutInfo.visibleItemsInfo
+                                                        val draggedInfo = visibleItems.firstOrNull { it.key == epId }
+                                                        val itemHeight = (draggedInfo?.size ?: 180).toFloat()
+                                                        val threshold = itemHeight * 0.6f
 
-                                                    if (dragOffsetY > threshold && currentIdx < displayedItems.lastIndex) {
-                                                        val moved = displayedItems.removeAt(currentIdx)
-                                                        displayedItems.add(currentIdx + 1, moved)
-                                                        dragOffsetY -= itemHeight
-                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    } else if (dragOffsetY < -threshold && currentIdx > 0) {
-                                                        val moved = displayedItems.removeAt(currentIdx)
-                                                        displayedItems.add(currentIdx - 1, moved)
-                                                        dragOffsetY += itemHeight
-                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        if (dragOffsetY > threshold && currentIdx < displayedItems.lastIndex) {
+                                                            val moved = displayedItems.removeAt(currentIdx)
+                                                            displayedItems.add(currentIdx + 1, moved)
+                                                            dragOffsetY -= itemHeight
+                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        } else if (dragOffsetY < -threshold && currentIdx > 0) {
+                                                            val moved = displayedItems.removeAt(currentIdx)
+                                                            displayedItems.add(currentIdx - 1, moved)
+                                                            dragOffsetY += itemHeight
+                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        }
                                                     }
-                                                }
-                                            )
-                                        }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DragHandle,
-                                        contentDescription = stringResource(R.string.cd_drag_reorder),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(4.dp))
-
-                                ArtworkImage(
-                                    url = item.effectiveArtworkUrl,
-                                    contentDescription = item.podcastTitle,
-                                    cornerRadius = 12.dp,
-                                    modifier = Modifier.size(50.dp)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    if (isNextUp) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(bottom = 3.dp)
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.queue_next_badge),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = item.episode.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    val rem = TimeFormatters.formatRemainingHuman(
-                                        context,
-                                        item.episode.durationMs,
-                                        item.episode.playbackPositionMs
-                                    )
-                                    Text(
-                                        text = listOf(item.podcastTitle, rem)
-                                            .filter { it.isNotBlank() }
-                                            .joinToString(" · "),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                DownloadStatusButton(
-                                    status = item.episode.downloadStatus,
-                                    liveProgress = downloadProgress[epId],
-                                    onDownload = { viewModel.downloadEpisode(epId) },
-                                    onDeleteOrCancel = { viewModel.deleteDownload(epId) }
-                                )
-                                FilledTonalIconButton(onClick = { onPlayEpisode(epId) }) {
-                                    Icon(
-                                        imageVector = if (isCurrentPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                        contentDescription = stringResource(
-                                            if (isCurrentPlaying) R.string.action_pause else R.string.action_play
+                                                )
+                                            }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DragHandle,
+                                            contentDescription = stringResource(R.string.cd_drag_reorder),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                    }
+
+                                    Spacer(modifier = Modifier.width(4.dp))
+
+                                    ArtworkImage(
+                                        url = item.effectiveArtworkUrl,
+                                        contentDescription = item.podcastTitle,
+                                        cornerRadius = 12.dp,
+                                        modifier = Modifier.size(50.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        if (isNextUp) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = MaterialTheme.colorScheme.primaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.padding(bottom = 3.dp)
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.queue_next_badge),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = item.episode.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        val rem = TimeFormatters.formatRemainingHuman(
+                                            context,
+                                            item.episode.durationMs,
+                                            item.episode.playbackPositionMs
+                                        )
+                                        Text(
+                                            text = listOf(item.podcastTitle, rem)
+                                                .filter { it.isNotBlank() }
+                                                .joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    DownloadStatusButton(
+                                        status = item.episode.downloadStatus,
+                                        liveProgress = downloadProgress[epId],
+                                        onDownload = { viewModel.downloadEpisode(epId) },
+                                        onDeleteOrCancel = { viewModel.deleteDownload(epId) }
+                                    )
+                                    FilledTonalIconButton(onClick = { onPlayEpisode(epId) }) {
+                                        Icon(
+                                            imageVector = if (isCurrentPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            contentDescription = stringResource(
+                                                if (isCurrentPlaying) R.string.action_pause else R.string.action_play
+                                            )
+                                        )
+                                    }
+                                }
+
+                                val ep = item.episode
+                                if (!ep.isCompleted && ep.playbackPositionMs >= 1_000L && ep.durationMs > 0L) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    LinearWavyProgressIndicator(
+                                        progress = { (ep.playbackPositionMs.toFloat() / ep.durationMs.toFloat()).coerceIn(0f, 1f) },
+                                        amplitude = { if (isCurrentPlaying) 0.7f else 0f },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 4.dp)
                                     )
                                 }
                             }

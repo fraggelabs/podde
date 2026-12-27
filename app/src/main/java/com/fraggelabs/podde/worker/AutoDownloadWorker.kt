@@ -94,7 +94,7 @@ class AutoDownloadWorker @AssistedInject constructor(
         ensureNotificationChannel()
 
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification_podde)
             .setContentTitle(appContext.getString(R.string.notification_downloads_title))
             .setContentText(title)
             .setOngoing(true)
