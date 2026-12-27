@@ -139,7 +139,7 @@ fun NowPlayingScreen(
         isDark = isDarkSurface
     )
     val animatedTint by animateColorAsState(
-        targetValue = artworkTint ?: MaterialTheme.colorScheme.primaryContainer,
+        targetValue = artworkTint ?: MaterialTheme.colorScheme.surface,
         animationSpec = tween(durationMillis = 600),
         label = "nowPlayingTint"
     )

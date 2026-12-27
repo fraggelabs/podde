@@ -146,8 +146,8 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_dynamic_color_title">Dynamic Color</string>
-    <string name="settings_dynamic_color_subtitle">Match your Android wallpaper palette</string>
-    <string name="settings_accent_palette">Accent Palette</string>
+    <string name="settings_dynamic_color_subtitle">Match accent colors to your wallpaper</string>
+    <string name="settings_accent_palette">Accent Color</string>
     <string name="preset_ocean">Ocean</string>
     <string name="preset_forest">Forest</string>
     <string name="preset_terracotta">Terracotta</string>

@@ -146,8 +146,8 @@
     <string name="settings_theme_light">Ljust</string>
     <string name="settings_theme_dark">Mörkt</string>
     <string name="settings_dynamic_color_title">Dynamiska färger</string>
-    <string name="settings_dynamic_color_subtitle">Anpassa färgerna efter din bakgrundsbild</string>
-    <string name="settings_accent_palette">Färgtema</string>
+    <string name="settings_dynamic_color_subtitle">Anpassa accentfärgen efter din bakgrundsbild</string>
+    <string name="settings_accent_palette">Accentfärg</string>
     <string name="preset_ocean">Hav</string>
     <string name="preset_forest">Skog</string>
     <string name="preset_terracotta">Terrakotta</string>

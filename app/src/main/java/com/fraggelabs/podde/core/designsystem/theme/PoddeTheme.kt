@@ -9,6 +9,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -22,15 +23,15 @@ val ColorPreset.seedColor: Color
     get() = when (this) {
         ColorPreset.OCEAN -> Color(0xFF006494)
         ColorPreset.FOREST -> Color(0xFF2D6A4F)
-        ColorPreset.TERRACOTTA -> Color(0xFFB5543A)
-        ColorPreset.VIOLET -> Color(0xFF6B4EFF)
+        ColorPreset.TERRACOTTA -> Color(0xFFA6462E)
+        ColorPreset.VIOLET -> Color(0xFF5A40D6)
         ColorPreset.MONOCHROME -> Color(0xFF4A4A4A)
     }
 
 val ColorPreset.paletteStyle: PaletteStyle
     get() = when (this) {
         ColorPreset.MONOCHROME -> PaletteStyle.Monochrome
-        else -> PaletteStyle.Expressive
+        else -> PaletteStyle.TonalSpot
     }
 
 private val PoddeTypography = Typography().let { base ->
@@ -77,7 +78,7 @@ fun PoddeTheme(
     }
 
     val context = LocalContext.current
-    val colorScheme = if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val baseColorScheme = if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
         rememberDynamicColorScheme(
@@ -85,6 +86,9 @@ fun PoddeTheme(
             isDark = isDark,
             style = colorPreset.paletteStyle
         )
+    }
+    val colorScheme = remember(baseColorScheme, isDark) {
+        PoddeColorNormalizer.normalize(baseColorScheme, isDark)
     }
 
     MaterialExpressiveTheme(
