@@ -1,5 +1,6 @@
 package com.fraggelabs.podde.ui.podcasts
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -238,7 +239,8 @@ fun PodcastDetailScreen(
 
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -431,10 +433,18 @@ private fun PodcastEpisodeRow(
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = if (isCurrentlyPlaying) {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainerHigh
         },
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isCurrentlyPlaying) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            }
+        ),
         onClick = onPlayClick,
         modifier = Modifier.fillMaxWidth()
     ) {

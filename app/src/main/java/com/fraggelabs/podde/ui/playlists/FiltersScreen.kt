@@ -1,5 +1,6 @@
 package com.fraggelabs.podde.ui.playlists
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -316,10 +317,18 @@ private fun SmartPlaylistEpisodeCard(
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = if (isCurrentlyPlaying) {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainerHigh
         },
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isCurrentlyPlaying) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            }
+        ),
         onClick = onPlayClick,
         modifier = modifier.fillMaxWidth()
     ) {

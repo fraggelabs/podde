@@ -2,6 +2,7 @@ package com.fraggelabs.podde.ui.queue
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -377,9 +378,17 @@ fun QueueScreen(
                             shape = RoundedCornerShape(18.dp),
                             color = when {
                                 isDragging -> MaterialTheme.colorScheme.surfaceContainerHighest
-                                isCurrentPlaying -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                                else -> MaterialTheme.colorScheme.surfaceContainerLow
+                                isCurrentPlaying -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                                else -> MaterialTheme.colorScheme.surfaceContainerHigh
                             },
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (isCurrentPlaying) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                }
+                            ),
                             shadowElevation = elevation,
                             onClick = { onPlayEpisode(epId) },
                             modifier = Modifier.fillMaxWidth()
