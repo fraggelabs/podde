@@ -9,11 +9,17 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Status-Alpha-orange.svg" alt="Status: Alpha" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
   <img src="https://img.shields.io/badge/100%25-FOSS-2ea44f.svg" alt="100% FOSS" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg?logo=android&logoColor=white" alt="Android 8.0+" />
   <a href="https://github.com/fraggelabs/podde/releases"><img src="https://img.shields.io/github/v/release/fraggelabs/podde?label=Release" alt="Latest Release" /></a>
 </p>
+
+> [!WARNING]
+> **Early Alpha — Not Ready for Daily Use**
+>
+> Podde is currently in early **alpha** and under active development. Features, UI, database schemas, and sync behavior may change without notice, and bugs or breaking changes are expected. Please do not rely on it as your primary podcast player yet.
 
 <p align="center">
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.fraggelabs.podde%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ffraggelabs%2Fpodde%22%2C%22author%22%3A%22fraggelabs%22%2C%22name%22%3A%22Podde%22%7D"><img src="assets/badges/install-obtainium.svg" alt="Install with Obtainium" width="228" /></a>
