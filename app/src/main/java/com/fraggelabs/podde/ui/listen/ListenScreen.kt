@@ -223,7 +223,10 @@ fun ListenScreen(
                                 ContinueListeningCard(
                                     item = item,
                                     isCurrentlyPlaying = item.episode.id == activeEpisodeId && isPlaying,
+                                    liveDownloadProgress = downloadProgress[item.episode.id],
                                     onPlayClick = { onPlayEpisode(item.episode.id) },
+                                    onDownloadClick = { viewModel.downloadEpisode(item.episode.id) },
+                                    onDeleteDownloadClick = { viewModel.deleteDownload(item.episode.id) },
                                     onPlayNext = { viewModel.addPlayNext(item.episode.id) },
                                     onMarkPlayed = { viewModel.markCompleted(item.episode.id) },
                                     modifier = Modifier.animateItem()
@@ -517,7 +520,10 @@ fun ListenScreen(
 private fun ContinueListeningCard(
     item: EpisodeWithPodcast,
     isCurrentlyPlaying: Boolean,
+    liveDownloadProgress: Float?,
     onPlayClick: () -> Unit,
+    onDownloadClick: () -> Unit,
+    onDeleteDownloadClick: () -> Unit,
     onPlayNext: () -> Unit,
     onMarkPlayed: () -> Unit,
     modifier: Modifier = Modifier
@@ -575,6 +581,12 @@ private fun ContinueListeningCard(
                     )
                 }
                 Spacer(modifier = Modifier.width(6.dp))
+                DownloadStatusButton(
+                    status = ep.downloadStatus,
+                    liveProgress = liveDownloadProgress,
+                    onDownload = onDownloadClick,
+                    onDeleteOrCancel = onDeleteDownloadClick
+                )
                 FilledTonalIconButton(onClick = onPlayClick) {
                     Icon(
                         imageVector = if (isCurrentlyPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

@@ -14,10 +14,13 @@ import com.fraggelabs.podde.playback.PlaybackQueueSync
 import com.fraggelabs.podde.ui.podcasts.UiText
 import com.fraggelabs.podde.worker.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -57,6 +60,8 @@ class ListenViewModel @Inject constructor(
 
     private val isRefreshing = MutableStateFlow(false)
     private val feedback = MutableStateFlow<ListenFeedback?>(null)
+    private var pendingDeletionJob: Job? = null
+    private var pendingDeletionEpisodeId: Long? = null
 
     val downloadProgress: StateFlow<Map<Long, Float>> = downloadProgressStore.progressByEpisodeId
 
@@ -67,12 +72,12 @@ class ListenViewModel @Inject constructor(
         isRefreshing,
         feedback
     ) { queueItems, inProgress, settings, refreshing, fb ->
-        val continueItems = filterContinueListening(inProgress, queueItems)
+        val visibleQueue = filterQueueExcludingInProgress(queueItems, inProgress)
         ListenUiState(
-            continueListening = continueItems,
-            queueItems = queueItems,
+            continueListening = inProgress,
+            queueItems = visibleQueue,
             totalRemainingMs = PlaybackQueueSync.calculateSpeedAdjustedRemainingMs(
-                items = queueItems,
+                items = visibleQueue,
                 playbackSpeed = settings.playbackSpeed
             ),
             playbackSpeed = settings.playbackSpeed,
@@ -105,18 +110,26 @@ class ListenViewModel @Inject constructor(
         }
     }
 
-    fun reorderQueue(orderedEpisodeIds: List<Long>) {
+    fun reorderQueue(orderedVisibleEpisodeIds: List<Long>) {
         viewModelScope.launch {
-            queueRepository.reorderQueue(orderedEpisodeIds)
+            val fullCurrentIds = queueRepository.observeQueue().first().map { it.episode.id }
+            val visibleSet = orderedVisibleEpisodeIds.toSet()
+            // Preserve any in-progress queued episodes (currently lifted into "Continue listening")
+            val hiddenInProgressQueuedIds = fullCurrentIds.filterNot { it in visibleSet }
+            queueRepository.reorderQueue(hiddenInProgressQueuedIds + orderedVisibleEpisodeIds)
         }
     }
 
     fun removeFromQueue(item: QueueEpisodeItem, activeEpisodeId: Long?) {
-        val previousUndo = feedback.value?.undoAction as? ListenUndoAction.UndoQueueRemoval
-        val snapshotIds = uiState.value.queueItems.map { it.episode.id }
+        val previousPendingId = pendingDeletionEpisodeId
+        pendingDeletionJob?.cancel()
+        pendingDeletionJob = null
+        pendingDeletionEpisodeId = null
+
         viewModelScope.launch {
-            if (previousUndo != null && previousUndo.episodeId != activeEpisodeId) {
-                workScheduler.deleteDownload(previousUndo.episodeId)
+            val snapshotIds = queueRepository.observeQueue().first().map { it.episode.id }
+            if (previousPendingId != null && previousPendingId != activeEpisodeId) {
+                workScheduler.deleteDownload(previousPendingId)
             }
             queueRepository.removeFromQueue(item.episode.id)
             feedback.value = ListenFeedback(
@@ -126,10 +139,21 @@ class ListenViewModel @Inject constructor(
                     previousOrderedIds = snapshotIds
                 )
             )
+            // Fallback timer in viewModelScope guarantees local file cleanup even if the user
+            // switches tabs before the snackbar finishes dismissing.
+            pendingDeletionEpisodeId = item.episode.id
+            pendingDeletionJob = viewModelScope.launch {
+                delay(UNDO_CLEANUP_FALLBACK_MS)
+                finalizeQueueRemoval(item.episode.id, activeEpisodeId)
+            }
         }
     }
 
     fun finalizeQueueRemoval(episodeId: Long, activeEpisodeId: Long?) {
+        if (pendingDeletionEpisodeId != episodeId) return
+        pendingDeletionJob?.cancel()
+        pendingDeletionJob = null
+        pendingDeletionEpisodeId = null
         viewModelScope.launch {
             if (episodeId != activeEpisodeId) {
                 workScheduler.deleteDownload(episodeId)
@@ -141,6 +165,11 @@ class ListenViewModel @Inject constructor(
         viewModelScope.launch {
             when (action) {
                 is ListenUndoAction.UndoQueueRemoval -> {
+                    if (pendingDeletionEpisodeId == action.episodeId) {
+                        pendingDeletionJob?.cancel()
+                        pendingDeletionJob = null
+                        pendingDeletionEpisodeId = null
+                    }
                     queueRepository.reorderQueue(action.previousOrderedIds)
                 }
                 is ListenUndoAction.UndoMarkPlayed -> {
@@ -195,16 +224,18 @@ class ListenViewModel @Inject constructor(
     }
 
     companion object {
+        private const val UNDO_CLEANUP_FALLBACK_MS = 4_500L
+
         /**
-         * Returns in-progress episodes that are NOT already in the Up Next queue
-         * so nothing is ever duplicated on the unified Listen screen.
+         * All in-progress episodes are lifted into the top "Continue listening" section
+         * (Spotify style), so exclude them from the Up Next list below to avoid duplicates.
          */
-        internal fun filterContinueListening(
-            inProgress: List<EpisodeWithPodcast>,
-            queueItems: List<QueueEpisodeItem>
-        ): List<EpisodeWithPodcast> {
-            val queuedIds = queueItems.mapTo(HashSet(queueItems.size)) { it.episode.id }
-            return inProgress.filterNot { it.episode.id in queuedIds }
+        internal fun filterQueueExcludingInProgress(
+            queueItems: List<QueueEpisodeItem>,
+            inProgress: List<EpisodeWithPodcast>
+        ): List<QueueEpisodeItem> {
+            val inProgressIds = inProgress.mapTo(HashSet(inProgress.size)) { it.episode.id }
+            return queueItems.filterNot { it.episode.id in inProgressIds }
         }
     }
 }

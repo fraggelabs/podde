@@ -65,9 +65,9 @@
     <string name="queue_count_one">1 avsnitt</string>
     <string name="queue_count_many">%1$d avsnitt</string>
     <string name="queue_speed_suffix"> i %1$.1fx</string>
-    <string name="queue_removed_snackbar">Borttagen från På tur</string>
+    <string name="queue_removed_snackbar">Borttagen · Nedladdning rensas</string>
     <string name="dialog_clear_queue_title">Töm spelkön?</string>
-    <string name="dialog_clear_queue_body">Vill du ta bort alla %1$d avsnitt från På tur?</string>
+    <string name="dialog_clear_queue_body">Vill du ta bort alla %1$d avsnitt och deras nedladdningar från Lyssna?</string>
     <string name="action_clear">Töm</string>
     <string name="cd_clear_queue">Töm spelkön</string>
     <string name="cd_drag_reorder">Dra för att ändra ordning</string>

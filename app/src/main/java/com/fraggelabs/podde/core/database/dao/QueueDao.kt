@@ -10,6 +10,18 @@ import com.fraggelabs.podde.core.database.model.QueueEpisodeItem
 import com.fraggelabs.podde.core.database.model.SyncQueueEntryRow
 import kotlinx.coroutines.flow.Flow
 
+data class QueuePositionWithDate(
+    val episodeId: Long,
+    val position: Int,
+    val addedAt: Long,
+    val publishedAt: Long
+)
+
+data class EpisodePublishedAtRow(
+    val episodeId: Long,
+    val publishedAt: Long
+)
+
 @Dao
 interface QueueDao {
 
@@ -83,32 +95,65 @@ interface QueueDao {
         upsertAll(updated)
     }
 
+    @Query(
+        """
+        SELECT q.episodeId AS episodeId, q.position AS position, q.addedAt AS addedAt, e.publishedAt AS publishedAt
+        FROM queue_items q
+        INNER JOIN episodes e ON q.episodeId = e.id
+        ORDER BY q.position ASC
+        """
+    )
+    suspend fun getQueueItemsWithPublishedAt(): List<QueuePositionWithDate>
+
+    @Query("SELECT id AS episodeId, publishedAt AS publishedAt FROM episodes WHERE id IN (:episodeIds)")
+    suspend fun getEpisodePublishedAts(episodeIds: List<Long>): List<EpisodePublishedAtRow>
+
     /**
-     * Prepends newly released episodes (newest first) to the top of the queue so the newest
-     * episodes play first. Episodes already present in the queue are left untouched.
+     * Inserts episodes into the queue at their chronological release-date position (newest first),
+     * while preserving the relative order of already-queued items.
+     * Episodes already present in the queue are left untouched.
      */
     @Transaction
-    suspend fun prependNewEpisodesNewestFirst(
-        episodeIdsNewestFirst: List<Long>,
+    suspend fun insertSortedByPublishedAt(
+        episodeIds: List<Long>,
         now: Long = System.currentTimeMillis()
     ): Int {
-        if (episodeIdsNewestFirst.isEmpty()) return 0
-        val current = getAllQueueItems()
-        val existingIds = current.map { it.episodeId }.toSet()
-        val toAdd = episodeIdsNewestFirst.distinct().filterNot { it in existingIds }
-        if (toAdd.isEmpty()) return 0
+        if (episodeIds.isEmpty()) return 0
+        val current = getQueueItemsWithPublishedAt().toMutableList()
+        val existingIds = current.mapTo(HashSet(current.size)) { it.episodeId }
+        val candidateIds = episodeIds.distinct().filterNot { it in existingIds }
+        if (candidateIds.isEmpty()) return 0
 
-        val updated = buildList {
-            toAdd.forEachIndexed { idx, epId ->
-                add(QueueItemEntity(episodeId = epId, position = idx, addedAt = now))
-            }
-            current.forEachIndexed { idx, item ->
-                add(item.copy(position = toAdd.size + idx))
+        val newItems = getEpisodePublishedAts(candidateIds)
+            .sortedByDescending { it.publishedAt }
+        if (newItems.isEmpty()) return 0
+
+        for (newItem in newItems) {
+            val insertIdx = current.indexOfFirst { it.publishedAt < newItem.publishedAt }
+            val entry = QueuePositionWithDate(
+                episodeId = newItem.episodeId,
+                position = 0,
+                addedAt = now,
+                publishedAt = newItem.publishedAt
+            )
+            if (insertIdx == -1) {
+                current.add(entry)
+            } else {
+                current.add(insertIdx, entry)
             }
         }
+
         clearAll()
-        upsertAll(updated)
-        return toAdd.size
+        upsertAll(
+            current.mapIndexed { idx, item ->
+                QueueItemEntity(
+                    episodeId = item.episodeId,
+                    position = idx,
+                    addedAt = item.addedAt
+                )
+            }
+        )
+        return newItems.size
     }
 
     @Transaction

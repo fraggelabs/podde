@@ -138,7 +138,7 @@ class PoddeSyncManager @Inject constructor(
                     val subscribeResult = runCatching {
                         podcastRepository.subscribeByFeedUrl(
                             feedUrl = feedUrl,
-                            allowAutoDownloadLatest = false,
+                            addLatestToQueue = false,
                             triggerRemoteSync = false,
                             updatedAtOverride = sub.updatedAt
                         )

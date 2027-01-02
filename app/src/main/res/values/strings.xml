@@ -65,9 +65,9 @@
     <string name="queue_count_one">1 episode</string>
     <string name="queue_count_many">%1$d episodes</string>
     <string name="queue_speed_suffix"> at %1$.1fx</string>
-    <string name="queue_removed_snackbar">Removed from Up Next</string>
+    <string name="queue_removed_snackbar">Removed · Download cleared</string>
     <string name="dialog_clear_queue_title">Clear Up Next?</string>
-    <string name="dialog_clear_queue_body">Remove all %1$d episodes from your play queue?</string>
+    <string name="dialog_clear_queue_body">Remove all %1$d episodes and their downloads from Listen?</string>
     <string name="action_clear">Clear</string>
     <string name="cd_clear_queue">Clear queue</string>
     <string name="cd_drag_reorder">Drag to reorder</string>

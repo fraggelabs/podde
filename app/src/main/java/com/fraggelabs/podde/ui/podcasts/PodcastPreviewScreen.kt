@@ -136,7 +136,8 @@ class PodcastPreviewViewModel @Inject constructor(
             runCatching {
                 podcastRepository.subscribeByFeedUrl(
                     feedUrl = feedUrl,
-                    fallbackArtworkUrl = _uiState.value.artworkUrl
+                    fallbackArtworkUrl = _uiState.value.artworkUrl,
+                    addLatestToQueue = true
                 )
             }.onSuccess { result ->
                 _uiState.update {

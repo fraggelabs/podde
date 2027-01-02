@@ -119,7 +119,7 @@ class QueueRepository @Inject constructor(
      * Used when manually downloading an episode so downloaded episodes appear in Up Next.
      */
     suspend fun ensureQueued(episodeId: Long) {
-        val added = queueDao.prependNewEpisodesNewestFirst(listOf(episodeId))
+        val added = queueDao.insertSortedByPublishedAt(listOf(episodeId))
         if (added > 0) {
             touchQueueAndSync(triggerAutoDownload = false)
         }

@@ -162,7 +162,7 @@ class PoddePlaybackService : MediaLibraryService() {
                         val target = (exoPlayer.currentPosition - rewindMs).coerceAtLeast(0L)
                         exoPlayer.seekTo(target)
                     }
-                    persistCurrentProgress(checkCompletion = false)
+                    persistCurrentProgress()
                 }
             }
         )
@@ -235,7 +235,7 @@ class PoddePlaybackService : MediaLibraryService() {
                 startProgressLoop()
             } else {
                 stopProgressLoop()
-                persistCurrentProgress(checkCompletion = true, triggerSync = true)
+                persistCurrentProgress(triggerSync = true)
             }
         }
 
@@ -252,7 +252,7 @@ class PoddePlaybackService : MediaLibraryService() {
                     persistProgressFor(oldEpisodeId, oldPosition.positionMs, 0L)
                 }
             } else {
-                persistCurrentProgress(checkCompletion = false)
+                persistCurrentProgress()
             }
         }
 
@@ -267,7 +267,7 @@ class PoddePlaybackService : MediaLibraryService() {
                 val episodeId = exoPlayer.currentMediaItem?.mediaId?.toLongOrNull() ?: return
                 markEpisodeCompleted(episodeId)
             } else if (playbackState == Player.STATE_READY) {
-                persistCurrentProgress(checkCompletion = false)
+                persistCurrentProgress()
             }
         }
     }
@@ -277,7 +277,7 @@ class PoddePlaybackService : MediaLibraryService() {
         progressSyncJob = serviceScope.launch {
             while (isActive) {
                 delay(PROGRESS_SYNC_INTERVAL_MS)
-                persistCurrentProgress(checkCompletion = true)
+                persistCurrentProgress()
             }
         }
     }
@@ -287,16 +287,16 @@ class PoddePlaybackService : MediaLibraryService() {
         progressSyncJob = null
     }
 
-    private fun persistCurrentProgress(checkCompletion: Boolean, triggerSync: Boolean = false) {
+    /**
+     * Persists playback position without marking the episode completed early.
+     * Completion and queue removal happen strictly when ExoPlayer actually reaches
+     * the end of the episode (STATE_ENDED or DISCONTINUITY_REASON_AUTO_TRANSITION).
+     */
+    private fun persistCurrentProgress(triggerSync: Boolean = false) {
         val episodeId = exoPlayer.currentMediaItem?.mediaId?.toLongOrNull() ?: return
         val positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
         val durationMs = exoPlayer.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
-
-        if (checkCompletion && durationMs > COMPLETION_THRESHOLD_MS && (durationMs - positionMs) <= COMPLETION_THRESHOLD_MS) {
-            markEpisodeCompleted(episodeId)
-        } else {
-            persistProgressFor(episodeId, positionMs, durationMs, triggerSync)
-        }
+        persistProgressFor(episodeId, positionMs, durationMs, triggerSync)
     }
 
     private fun persistProgressFor(
@@ -355,7 +355,7 @@ class PoddePlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         stopProgressLoop()
-        persistCurrentProgress(checkCompletion = false)
+        persistCurrentProgress()
         sleepTimerController.detach()
         mediaLibrarySession?.run {
             player.release()
@@ -368,6 +368,5 @@ class PoddePlaybackService : MediaLibraryService() {
 
     companion object {
         private const val PROGRESS_SYNC_INTERVAL_MS = 5_000L
-        private const val COMPLETION_THRESHOLD_MS = 15_000L
     }
 }

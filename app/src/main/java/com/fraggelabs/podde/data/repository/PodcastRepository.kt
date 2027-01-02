@@ -75,13 +75,14 @@ class PodcastRepository @Inject constructor(
 
     /**
      * Fetches and subscribes to a podcast feed by URL.
-     * Records [subscribedAt] so background auto-download only ever downloads future episodes
-     * released after subscribing — never back-catalog episodes on subscribe or OPML import.
+     * Records [subscribedAt] so background auto-download never downloads the full back catalog.
+     * When [addLatestToQueue] is true (manual subscribe), inserts only the 1 newest unplayed
+     * episode into Listen sorted by release date (OPML import & server sync keep this false).
      */
     suspend fun subscribeByFeedUrl(
         feedUrl: String,
         fallbackArtworkUrl: String = "",
-        @Suppress("UNUSED_PARAMETER") allowAutoDownloadLatest: Boolean = false,
+        addLatestToQueue: Boolean = false,
         triggerRemoteSync: Boolean = true,
         updatedAtOverride: Long? = null
     ): SubscribeResult {
@@ -151,6 +152,20 @@ class PodcastRepository @Inject constructor(
             )
         }
         episodeDao.upsertPreservingLocalState(episodes)
+
+        if (addLatestToQueue) {
+            val latestUnplayedId = episodeDao.getLatestUnplayedEpisodeId(podcastId)
+            if (latestUnplayedId != null) {
+                val added = queueDao.insertSortedByPublishedAt(listOf(latestUnplayedId), now)
+                if (added > 0) {
+                    preferencesDataStore.setQueueUpdatedAt(now)
+                    val settings = preferencesDataStore.settings.first()
+                    if (settings.autoDownloadEnabled) {
+                        workScheduler.enqueueAutoDownloadChain(wifiOnly = settings.autoDownloadWifiOnly)
+                    }
+                }
+            }
+        }
 
         if (triggerRemoteSync) {
             workScheduler.enqueueSyncIfEnabled()
@@ -246,7 +261,7 @@ class PodcastRepository @Inject constructor(
                         .map { it.id }
 
                     if (eligibleNewIds.isNotEmpty()) {
-                        val addedCount = queueDao.prependNewEpisodesNewestFirst(eligibleNewIds, now)
+                        val addedCount = queueDao.insertSortedByPublishedAt(eligibleNewIds, now)
                         if (addedCount > 0) {
                             preferencesDataStore.setQueueUpdatedAt(now)
                             val settings = preferencesDataStore.settings.first()
@@ -282,7 +297,7 @@ class PodcastRepository @Inject constructor(
                         runCatching {
                             subscribeByFeedUrl(
                                 feedUrl = sub.feedUrl,
-                                allowAutoDownloadLatest = false
+                                addLatestToQueue = false
                             )
                         }
                     }

@@ -228,18 +228,36 @@ class PoddeDatabaseTest {
         assertEquals(listOf(ids[0], ids[2], ids[1]), queue.map { it.episode.id })
         assertEquals(listOf(0, 1, 2), queue.map { it.queuePosition })
 
-        // Remove middle and compact positions
+        // Remove middle and compact positions: [ids[0] (pub now+1), ids[1] (pub now+2)]
         queueDao.removeAndCompact(ids[2])
         queue = queueDao.observeQueue().first()
         assertEquals(listOf(ids[0], ids[1]), queue.map { it.episode.id })
         assertEquals(listOf(0, 1), queue.map { it.queuePosition })
 
-        // Prepending newly released episodes adds newest to top while preserving older at bottom
-        val prepended = queueDao.prependNewEpisodesNewestFirst(listOf(ids[2], ids[0]))
-        assertEquals(1, prepended) // ids[0] already in queue -> skipped
+        // Chronological insertion places ids[2] (pub now+3, newest) above older items and skips duplicates
+        val inserted = queueDao.insertSortedByPublishedAt(listOf(ids[2], ids[0]))
+        assertEquals(1, inserted) // ids[0] already in queue -> skipped
         queue = queueDao.observeQueue().first()
         assertEquals(listOf(ids[2], ids[0], ids[1]), queue.map { it.episode.id })
         assertEquals(listOf(0, 1, 2), queue.map { it.queuePosition })
+
+        // An older episode (pub now) inserted later lands at the bottom below newer episodes
+        val olderId = episodeDao.upsertPreservingLocalState(
+            listOf(
+                EpisodeEntity(
+                    podcastId = podcastId,
+                    guid = "q-older",
+                    title = "Older Episode",
+                    audioUrl = "https://cdn.example.com/older.mp3",
+                    publishedAt = now
+                )
+            )
+        ).first()
+        val olderInserted = queueDao.insertSortedByPublishedAt(listOf(olderId))
+        assertEquals(1, olderInserted)
+        queue = queueDao.observeQueue().first()
+        assertEquals(listOf(ids[2], ids[0], ids[1], olderId), queue.map { it.episode.id })
+        assertEquals(listOf(0, 1, 2, 3), queue.map { it.queuePosition })
     }
 
     @Test

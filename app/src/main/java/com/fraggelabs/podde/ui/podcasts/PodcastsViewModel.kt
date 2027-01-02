@@ -150,7 +150,13 @@ class PodcastsViewModel @Inject constructor(
             _addState.update {
                 it.copy(subscribingFeedUrls = it.subscribingFeedUrls + url, error = null)
             }
-            runCatching { podcastRepository.subscribeByFeedUrl(url, fallbackArtworkUrl) }
+            runCatching {
+                podcastRepository.subscribeByFeedUrl(
+                    feedUrl = url,
+                    fallbackArtworkUrl = fallbackArtworkUrl,
+                    addLatestToQueue = true
+                )
+            }
                 .onSuccess { result ->
                     message.value = if (result.alreadySubscribed) {
                         UiText.Res(R.string.feedback_already_subscribed, listOf(result.title))
