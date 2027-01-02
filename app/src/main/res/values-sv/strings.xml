@@ -58,7 +58,7 @@
 
     <!-- På tur (Spelkö) -->
     <string name="empty_queue_title">Spelkön är tom</string>
-    <string name="empty_queue_body">Nya avsnitt från dina poddar hamnar här automatiskt. Äldst hamnar längst ner och spelas först.</string>
+    <string name="empty_queue_body">Nya avsnitt från dina poddar hamnar här automatiskt — nyast överst och spelas först.</string>
     <string name="queue_hint">Dra för att ändra ordning · Svep för att ta bort</string>
     <string name="queue_next_badge">Nästa</string>
     <string name="queue_count_one">1 avsnitt</string>
@@ -97,7 +97,7 @@
     <string name="action_read_more">Visa mer</string>
     <string name="action_show_less">Visa mindre</string>
     <string name="podcast_auto_download_title">Lägg till nya avsnitt i På tur</string>
-    <string name="podcast_auto_download_subtitle">Nya framtida avsnitt hamnar automatiskt högst upp i På tur</string>
+    <string name="podcast_auto_download_subtitle">Nya avsnitt läggs automatiskt till i På tur</string>
     <string name="filter_all">Alla</string>
     <string name="filter_unplayed">Olyssnade</string>
     <string name="filter_downloaded">Nedladdade</string>

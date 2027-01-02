@@ -3,6 +3,7 @@ package com.fraggelabs.podde.ui.navigation
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,9 +12,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -139,18 +142,30 @@ fun PoddeAppHost(
 
     val motionScheme = MaterialTheme.motionScheme
     val spatialSpec = motionScheme.fastSpatialSpec<IntOffset>()
+    val dpSpatialSpec = motionScheme.fastSpatialSpec<Dp>()
     val effectsSpec = motionScheme.fastEffectsSpec<Float>()
 
     val density = LocalDensity.current
     var navBarHeightPx by remember { mutableIntStateOf(0) }
     var miniPlayerHeightPx by remember { mutableIntStateOf(0) }
 
+    val systemNavBarBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val navBarHeightDp = with(density) { navBarHeightPx.toDp() }
     val miniPlayerHeightDp = if (playerState.hasActiveMedia && !isNowPlayingExpanded) {
         with(density) { miniPlayerHeightPx.toDp() }
     } else {
         0.dp
     }
+    val detailBottomPaddingDp = if (miniPlayerHeightDp > 0.dp) {
+        miniPlayerHeightDp + systemNavBarBottomDp
+    } else {
+        0.dp
+    }
+    val miniPlayerBottomOffsetDp by animateDpAsState(
+        targetValue = if (showBottomBar) navBarHeightDp else systemNavBarBottomDp,
+        animationSpec = dpSpatialSpec,
+        label = "miniPlayerBottomOffset"
+    )
 
     fun navigateTopLevel(route: Any) {
         navController.navigate(route) {
@@ -294,7 +309,7 @@ fun PoddeAppHost(
                         color = MaterialTheme.colorScheme.background,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = miniPlayerHeightDp)
+                            .padding(bottom = detailBottomPaddingDp)
                     ) {
                         PodcastDetailScreen(
                             activeEpisodeId = activeEpisodeId,
@@ -309,7 +324,7 @@ fun PoddeAppHost(
                         color = MaterialTheme.colorScheme.background,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = miniPlayerHeightDp)
+                            .padding(bottom = detailBottomPaddingDp)
                     ) {
                         PodcastPreviewScreen(
                             onBack = { navController.popBackStack() },
@@ -326,7 +341,7 @@ fun PoddeAppHost(
                         color = MaterialTheme.colorScheme.background,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = miniPlayerHeightDp)
+                            .padding(bottom = detailBottomPaddingDp)
                     ) {
                         SettingsScreen(
                             onBack = { navController.popBackStack() }
@@ -335,61 +350,62 @@ fun PoddeAppHost(
                 }
             }
 
-            // Docked Mini-Player + Expressive Bottom Navigation Bar
-            Column(modifier = Modifier.align(Alignment.BottomCenter)) {
-                AnimatedVisibility(
-                    visible = playerState.hasActiveMedia && !isNowPlayingExpanded,
-                    enter = slideInVertically(
-                        initialOffsetY = { it },
-                        animationSpec = spatialSpec
-                    ) + fadeIn(animationSpec = effectsSpec),
-                    exit = slideOutVertically(
-                        targetOffsetY = { it },
-                        animationSpec = spatialSpec
-                    ) + fadeOut(animationSpec = effectsSpec)
+            // Expressive Bottom Navigation Bar (slides out cleanly without holding layout space)
+            AnimatedVisibility(
+                visible = showBottomBar,
+                enter = slideInVertically(
+                    initialOffsetY = { it },
+                    animationSpec = spatialSpec
+                ) + fadeIn(animationSpec = effectsSpec),
+                exit = slideOutVertically(
+                    targetOffsetY = { it },
+                    animationSpec = spatialSpec
+                ) + fadeOut(animationSpec = effectsSpec),
+                modifier = Modifier.align(Alignment.BottomCenter)
+            ) {
+                NavigationBar(
+                    modifier = Modifier.onSizeChanged { navBarHeightPx = it.height }
                 ) {
-                    PersistentMiniPlayer(
-                        state = playerState,
-                        onExpand = { isNowPlayingExpanded = true },
-                        onTogglePlayPause = playerViewModel::togglePlayPause,
-                        onSkipForward = playerViewModel::skipForward,
-                        modifier = Modifier
-                            .onSizeChanged { miniPlayerHeightPx = it.height }
-                            .then(if (showBottomBar) Modifier else Modifier.navigationBarsPadding())
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = showBottomBar,
-                    enter = slideInVertically(
-                        initialOffsetY = { it },
-                        animationSpec = spatialSpec
-                    ) + fadeIn(animationSpec = effectsSpec),
-                    exit = slideOutVertically(
-                        targetOffsetY = { it },
-                        animationSpec = spatialSpec
-                    ) + fadeOut(animationSpec = effectsSpec)
-                ) {
-                    NavigationBar(
-                        modifier = Modifier.onSizeChanged { navBarHeightPx = it.height }
-                    ) {
-                        topLevelDestinations.forEach { dest ->
-                            val selected = currentDestination?.hasRoute(dest.route::class) == true
-                            val label = stringResource(dest.labelRes)
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateTopLevel(dest.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = label
-                                    )
-                                },
-                                label = { Text(label) }
-                            )
-                        }
+                    topLevelDestinations.forEach { dest ->
+                        val selected = currentDestination?.hasRoute(dest.route::class) == true
+                        val label = stringResource(dest.labelRes)
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { navigateTopLevel(dest.route) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                    contentDescription = label
+                                )
+                            },
+                            label = { Text(label) }
+                        )
                     }
                 }
+            }
+
+            // Docked Mini-Player glides smoothly in lockstep with NavigationBar
+            AnimatedVisibility(
+                visible = playerState.hasActiveMedia && !isNowPlayingExpanded,
+                enter = slideInVertically(
+                    initialOffsetY = { it },
+                    animationSpec = spatialSpec
+                ) + fadeIn(animationSpec = effectsSpec),
+                exit = slideOutVertically(
+                    targetOffsetY = { it },
+                    animationSpec = spatialSpec
+                ) + fadeOut(animationSpec = effectsSpec),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = miniPlayerBottomOffsetDp)
+            ) {
+                PersistentMiniPlayer(
+                    state = playerState,
+                    onExpand = { isNowPlayingExpanded = true },
+                    onTogglePlayPause = playerViewModel::togglePlayPause,
+                    onSkipForward = playerViewModel::skipForward,
+                    modifier = Modifier.onSizeChanged { miniPlayerHeightPx = it.height }
+                )
             }
 
             // Full-screen Now Playing sheet overlay

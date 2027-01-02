@@ -232,9 +232,8 @@ class PlaybackController @Inject constructor(
             }
 
             val target = episodeDao.observeById(episodeId).first() ?: return@launch
-            // Queue shows newest at top and oldest at bottom; play bottom-up (oldest first)
+            // Queue shows newest at top and plays top-down (newest first)
             val queueItems = queueDao.observeQueue().first()
-                .asReversed()
                 .filterNot { it.episode.id == episodeId }
                 .map {
                     EpisodeWithPodcast(

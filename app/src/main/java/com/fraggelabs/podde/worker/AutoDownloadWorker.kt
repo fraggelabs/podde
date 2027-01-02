@@ -17,7 +17,9 @@ import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
 import com.fraggelabs.podde.data.storage.EpisodeDownloader
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 @HiltWorker
 class AutoDownloadWorker @AssistedInject constructor(
@@ -37,7 +39,7 @@ class AutoDownloadWorker @AssistedInject constructor(
             val settings = preferencesDataStore.settings.first()
             if (!settings.autoDownloadEnabled) return Result.success()
 
-            // Queue-driven auto-download: download all uncompleted episodes in Up Next (oldest/bottom-most first)
+            // Queue-driven auto-download: download all uncompleted episodes in Up Next (newest/top-most first)
             episodeDao.getQueuedEpisodeIdsToDownload()
         }
 
@@ -72,15 +74,26 @@ class AutoDownloadWorker @AssistedInject constructor(
         }
 
         var anyFailed = false
-        for (episodeId in targetIds) {
-            val ok = episodeDownloader.downloadEpisode(episodeId) { title, progress ->
-                val pct = (progress * 100f).toInt().coerceIn(0, 100)
-                try {
-                    setForeground(createForegroundInfo(title, pct, false))
-                } catch (_: Exception) {
+        val remainingIds = targetIds.toMutableSet()
+        try {
+            for (episodeId in targetIds) {
+                val ok = episodeDownloader.downloadEpisode(episodeId) { title, progress ->
+                    val pct = (progress * 100f).toInt().coerceIn(0, 100)
+                    try {
+                        setForeground(createForegroundInfo(title, pct, false))
+                    } catch (_: Exception) {
+                    }
+                }
+                remainingIds.remove(episodeId)
+                if (!ok) anyFailed = true
+            }
+        } finally {
+            // If WorkManager cancels/stops this worker mid-batch, never leave unprocessed items stuck in QUEUED
+            if (remainingIds.isNotEmpty()) {
+                withContext(NonCancellable) {
+                    episodeDao.resetStaleDownloadStates(remainingIds.toList())
                 }
             }
-            if (!ok) anyFailed = true
         }
 
         return if (anyFailed && runAttemptCount < 2) Result.retry() else Result.success()

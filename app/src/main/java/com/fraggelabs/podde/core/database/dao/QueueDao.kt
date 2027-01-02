@@ -51,28 +51,11 @@ interface QueueDao {
     suspend fun clearAll()
 
     /**
-     * Queue displays newest at the top (position 0) and oldest at the bottom,
-     * while playback progresses bottom-up (oldest first).
-     * Therefore "Play Next" places the episode at the bottom so it plays immediately next.
+     * Queue displays newest at the top (position 0) and plays top-down (newest first).
+     * Therefore "Play Next" places the episode at the top (position 0) so it plays immediately next.
      */
     @Transaction
     suspend fun addPlayNext(episodeId: Long, now: Long = System.currentTimeMillis()) {
-        val current = getAllQueueItems().filterNot { it.episodeId == episodeId }
-        val updated = buildList {
-            current.forEachIndexed { idx, item ->
-                add(item.copy(position = idx))
-            }
-            add(QueueItemEntity(episodeId = episodeId, position = current.size, addedAt = now))
-        }
-        clearAll()
-        upsertAll(updated)
-    }
-
-    /**
-     * "Play Last" places the episode at the top of the queue (position 0) so it plays last.
-     */
-    @Transaction
-    suspend fun addPlayLast(episodeId: Long, now: Long = System.currentTimeMillis()) {
         val current = getAllQueueItems().filterNot { it.episodeId == episodeId }
         val updated = buildList {
             add(QueueItemEntity(episodeId = episodeId, position = 0, addedAt = now))
@@ -85,9 +68,24 @@ interface QueueDao {
     }
 
     /**
-     * Prepends newly released episodes (newest first) to the top of the queue,
-     * leaving older queued episodes at the bottom to be played first.
-     * Episodes already present in the queue are left untouched.
+     * "Play Last" places the episode at the bottom of the queue so it plays last.
+     */
+    @Transaction
+    suspend fun addPlayLast(episodeId: Long, now: Long = System.currentTimeMillis()) {
+        val current = getAllQueueItems().filterNot { it.episodeId == episodeId }
+        val updated = buildList {
+            current.forEachIndexed { idx, item ->
+                add(item.copy(position = idx))
+            }
+            add(QueueItemEntity(episodeId = episodeId, position = current.size, addedAt = now))
+        }
+        clearAll()
+        upsertAll(updated)
+    }
+
+    /**
+     * Prepends newly released episodes (newest first) to the top of the queue so the newest
+     * episodes play first. Episodes already present in the queue are left untouched.
      */
     @Transaction
     suspend fun prependNewEpisodesNewestFirst(

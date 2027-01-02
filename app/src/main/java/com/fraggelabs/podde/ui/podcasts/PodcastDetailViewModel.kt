@@ -5,7 +5,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fraggelabs.podde.R
-import com.fraggelabs.podde.core.database.entity.DownloadStatus
 import com.fraggelabs.podde.core.database.entity.PodcastEntity
 import com.fraggelabs.podde.core.database.model.EpisodeWithPodcast
 import com.fraggelabs.podde.data.repository.EpisodeRepository
@@ -24,15 +23,13 @@ import javax.inject.Inject
 
 enum class PodcastEpisodeFilter(@StringRes val labelRes: Int) {
     ALL(R.string.filter_all),
-    UNPLAYED(R.string.filter_unplayed),
-    DOWNLOADED(R.string.filter_downloaded)
+    UNPLAYED(R.string.filter_unplayed)
 }
 
 data class PodcastDetailUiState(
     val podcast: PodcastEntity? = null,
     val allEpisodeCount: Int = 0,
     val unplayedCount: Int = 0,
-    val downloadedCount: Int = 0,
     val selectedFilter: PodcastEpisodeFilter = PodcastEpisodeFilter.ALL,
     val episodes: List<EpisodeWithPodcast> = emptyList(),
     val isRefreshing: Boolean = false,
@@ -64,17 +61,14 @@ class PodcastDetailViewModel @Inject constructor(
         message
     ) { podcast, allEpisodes, filter, refreshing, msg ->
         val unplayed = allEpisodes.filter { !it.episode.isCompleted && !it.episode.isArchived }
-        val downloaded = allEpisodes.filter { it.episode.downloadStatus == DownloadStatus.DOWNLOADED }
         val filtered = when (filter) {
             PodcastEpisodeFilter.ALL -> allEpisodes
             PodcastEpisodeFilter.UNPLAYED -> unplayed
-            PodcastEpisodeFilter.DOWNLOADED -> downloaded
         }
         PodcastDetailUiState(
             podcast = podcast,
             allEpisodeCount = allEpisodes.size,
             unplayedCount = unplayed.size,
-            downloadedCount = downloaded.size,
             selectedFilter = filter,
             episodes = filtered,
             isRefreshing = refreshing,

@@ -40,6 +40,7 @@ class PoddeApplication : Application(), Configuration.Provider, SingletonImageLo
         super.onCreate()
         workScheduler.ensurePeriodicRssSyncScheduled()
         appScope.launch {
+            workScheduler.reconcileStaleDownloads()
             val settings = preferencesDataStore.settings.first()
             if (settings.syncEnabled) {
                 workScheduler.updatePeriodicServerSync(true)

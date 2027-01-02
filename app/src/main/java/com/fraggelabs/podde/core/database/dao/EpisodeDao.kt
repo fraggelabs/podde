@@ -96,7 +96,7 @@ interface EpisodeDao {
 
     /**
      * Returns queued episodes eligible for automatic offline download,
-     * ordered bottom-up (oldest / played-next first).
+     * ordered top-down (newest / played-next first).
      */
     @Query(
         """
@@ -106,7 +106,7 @@ interface EpisodeDao {
         WHERE e.isCompleted = 0
           AND e.isArchived = 0
           AND e.downloadStatus IN ('NOT_DOWNLOADED', 'QUEUED')
-        ORDER BY q.position DESC
+        ORDER BY q.position ASC
         """
     )
     suspend fun getQueuedEpisodeIdsToDownload(): List<Long>
@@ -383,6 +383,24 @@ interface EpisodeDao {
         """
     )
     suspend fun getLatestUnplayedEpisodeId(podcastId: Long): Long?
+
+    @Query("SELECT id FROM episodes WHERE downloadStatus = 'DOWNLOADING'")
+    suspend fun getDownloadingEpisodeIds(): List<Long>
+
+    @Query("SELECT id FROM episodes WHERE downloadStatus = 'QUEUED'")
+    suspend fun getQueuedStatusEpisodeIds(): List<Long>
+
+    @Query(
+        """
+        UPDATE episodes
+        SET downloadStatus = 'NOT_DOWNLOADED',
+            localFilePath = NULL,
+            downloadedAt = NULL
+        WHERE id IN (:episodeIds)
+          AND downloadStatus IN ('DOWNLOADING', 'QUEUED')
+        """
+    )
+    suspend fun resetStaleDownloadStates(episodeIds: List<Long>)
 
     @Query(
         """

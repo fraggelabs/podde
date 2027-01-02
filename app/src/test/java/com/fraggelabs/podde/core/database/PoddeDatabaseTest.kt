@@ -210,16 +210,16 @@ class PoddeDatabaseTest {
             }
         )
 
-        // Play Last places at top (position 0); Play Next places at bottom (plays immediately next!)
+        // Play Last appends to bottom; Play Next inserts at top (position 0, plays immediately next!)
         queueDao.addPlayLast(ids[0]) // [0]
-        queueDao.addPlayLast(ids[1]) // [1, 0]
-        queueDao.addPlayNext(ids[2]) // [1, 0, 2] -> 2 is at the bottom (next to play!)
+        queueDao.addPlayLast(ids[1]) // [0, 1]
+        queueDao.addPlayNext(ids[2]) // [2, 0, 1] -> 2 is at the top (next to play!)
 
         var queue = queueDao.observeQueue().first()
-        assertEquals(listOf(ids[1], ids[0], ids[2]), queue.map { it.episode.id })
+        assertEquals(listOf(ids[2], ids[0], ids[1]), queue.map { it.episode.id })
         assertEquals(listOf(0, 1, 2), queue.map { it.queuePosition })
 
-        // Queued auto-download fetches bottom-up (oldest / played-next first!)
+        // Queued auto-download fetches top-down (newest / played-next first!)
         assertEquals(listOf(ids[2], ids[0], ids[1]), episodeDao.getQueuedEpisodeIdsToDownload())
 
         // Drag-to-reorder: [ids[0], ids[2], ids[1]]

@@ -561,7 +561,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -668,7 +668,7 @@ fun SettingsScreen(
                         }
                     } else {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             FilledTonalButton(
@@ -677,6 +677,7 @@ fun SettingsScreen(
                                         arrayOf("text/x-opml", "text/xml", "application/xml", "*/*")
                                     )
                                 },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -689,6 +690,7 @@ fun SettingsScreen(
                             }
                             OutlinedButton(
                                 onClick = { exportOpmlLauncher.launch("podde-subscriptions.opml") },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -826,11 +828,12 @@ fun SettingsScreen(
                             }
                         } else {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 FilledTonalButton(
                                     onClick = { viewModel.saveAndSyncNow(serverUrlInput, apiKeyInput) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
@@ -847,6 +850,7 @@ fun SettingsScreen(
                                 }
                                 OutlinedButton(
                                     onClick = { viewModel.testSyncConnection(serverUrlInput, apiKeyInput) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text(
@@ -928,6 +932,7 @@ private fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth()
     ) {

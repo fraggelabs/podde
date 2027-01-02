@@ -76,8 +76,10 @@ object NetworkModule {
         return OkHttpClient.Builder()
             .followRedirects(true)
             .followSslRedirects(true)
+            .retryOnConnectionFailure(true)
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
             .cache(Cache(cacheDir, 25L * 1024L * 1024L))
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()

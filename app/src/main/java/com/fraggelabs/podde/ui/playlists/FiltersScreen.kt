@@ -74,7 +74,6 @@ import com.fraggelabs.podde.core.common.TimeFormatters
 import com.fraggelabs.podde.core.database.model.EpisodeWithPodcast
 import com.fraggelabs.podde.core.designsystem.components.ArtworkImage
 import com.fraggelabs.podde.core.designsystem.components.DownloadStatusButton
-import com.fraggelabs.podde.data.storage.EpisodeFileManager
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -109,7 +108,6 @@ fun FiltersScreen(
     val activeEpisodes = when (uiState.selectedTab) {
         SmartPlaylistTab.NEW_RELEASES -> uiState.newReleases
         SmartPlaylistTab.IN_PROGRESS -> uiState.inProgress
-        SmartPlaylistTab.DOWNLOADED -> uiState.downloaded
     }
 
     Scaffold(
@@ -163,38 +161,27 @@ fun FiltersScreen(
                         val count = when (tab) {
                             SmartPlaylistTab.NEW_RELEASES -> uiState.newReleases.size
                             SmartPlaylistTab.IN_PROGRESS -> uiState.inProgress.size
-                            SmartPlaylistTab.DOWNLOADED -> uiState.downloaded.size
                         }
                         val shapes = when (index) {
                             0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            tabs.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                         }
                         val label = stringResource(tab.labelRes)
                         ToggleButton(
                             checked = uiState.selectedTab == tab,
                             onCheckedChange = { if (it) viewModel.selectTab(tab) },
                             shapes = shapes,
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = count.toString(),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    maxLines = 1
-                                )
-                            }
+                            Text(
+                                text = "$label ($count)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -220,7 +207,6 @@ fun FiltersScreen(
                                 when (uiState.selectedTab) {
                                     SmartPlaylistTab.NEW_RELEASES -> R.string.empty_new_releases_title
                                     SmartPlaylistTab.IN_PROGRESS -> R.string.empty_in_progress_title
-                                    SmartPlaylistTab.DOWNLOADED -> R.string.empty_downloaded_title
                                 }
                             ),
                             style = MaterialTheme.typography.titleLarge,
@@ -232,7 +218,6 @@ fun FiltersScreen(
                                 when (uiState.selectedTab) {
                                     SmartPlaylistTab.NEW_RELEASES -> R.string.empty_new_releases_body
                                     SmartPlaylistTab.IN_PROGRESS -> R.string.empty_in_progress_body
-                                    SmartPlaylistTab.DOWNLOADED -> R.string.empty_downloaded_body
                                 }
                             ),
                             style = MaterialTheme.typography.bodyMedium,
@@ -246,23 +231,6 @@ fun FiltersScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        if (uiState.selectedTab == SmartPlaylistTab.DOWNLOADED) {
-                            item(key = "downloaded_summary") {
-                                val countLabel = if (activeEpisodes.size == 1) {
-                                    stringResource(R.string.queue_count_one)
-                                } else {
-                                    stringResource(R.string.queue_count_many, activeEpisodes.size)
-                                }
-                                val sizeLabel = EpisodeFileManager.formatBytes(uiState.downloadedTotalBytes)
-                                Text(
-                                    text = "$countLabel · $sizeLabel",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
                         items(activeEpisodes, key = { it.episode.id }) { item ->
                             SmartPlaylistEpisodeCard(
                                 item = item,

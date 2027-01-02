@@ -43,6 +43,21 @@ class EpisodeFileManager @Inject constructor(
         }
     }
 
+    /**
+     * Deletes both finished and partial `.tmp` files for a specific episode,
+     * even if `localFilePath` was not yet persisted in Room.
+     */
+    fun deleteEpisodeFiles(podcastId: Long, episodeId: Long) {
+        val dir = File(episodesRootDir, podcastId.toString())
+        if (!dir.exists()) return
+        val prefix = "$episodeId."
+        dir.listFiles()?.forEach { file ->
+            if (file.isFile && file.name.startsWith(prefix)) {
+                file.delete()
+            }
+        }
+    }
+
     fun deleteAllDownloads() {
         if (episodesRootDir.exists()) {
             episodesRootDir.listFiles()?.forEach { it.deleteRecursively() }

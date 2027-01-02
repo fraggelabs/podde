@@ -320,6 +320,11 @@ fun QueueScreen(
                     )
                 }
 
+                val nextUpEpisodeId = displayedItems
+                    .firstOrNull { it.episode.id != activeEpisodeId }
+                    ?.episode
+                    ?.id
+
                 itemsIndexed(
                     items = displayedItems,
                     key = { _, item -> item.episode.id }
@@ -327,7 +332,7 @@ fun QueueScreen(
                     val epId = item.episode.id
                     val isDragging = draggingEpisodeId == epId
                     val isCurrentPlaying = epId == activeEpisodeId && isPlaying
-                    val isNextUp = index == displayedItems.lastIndex && !isCurrentPlaying
+                    val isNextUp = epId == nextUpEpisodeId && !isCurrentPlaying
 
                     val elevation by animateDpAsState(
                         targetValue = if (isDragging) 10.dp else 0.dp,
@@ -499,6 +504,7 @@ fun QueueScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     DownloadStatusButton(
                                         status = item.episode.downloadStatus,
                                         liveProgress = downloadProgress[epId],
@@ -584,9 +590,8 @@ private fun QueueSummaryBanner(
         countLabel
     }
 
-    Row(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp, vertical = 4.dp)

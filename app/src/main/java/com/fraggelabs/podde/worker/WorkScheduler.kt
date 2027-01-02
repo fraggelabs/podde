@@ -7,15 +7,19 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.fraggelabs.podde.core.database.dao.EpisodeDao
 import com.fraggelabs.podde.core.database.entity.DownloadStatus
 import com.fraggelabs.podde.data.datastore.UserPreferencesDataStore
 import com.fraggelabs.podde.data.storage.DownloadProgressStore
+import com.fraggelabs.podde.data.storage.EpisodeDownloader
 import com.fraggelabs.podde.data.storage.EpisodeFileManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,6 +30,7 @@ class WorkScheduler @Inject constructor(
     private val episodeDao: EpisodeDao,
     private val fileManager: EpisodeFileManager,
     private val progressStore: DownloadProgressStore,
+    private val episodeDownloader: EpisodeDownloader,
     private val preferencesDataStore: UserPreferencesDataStore
 ) {
     private val workManager: WorkManager
@@ -71,7 +76,7 @@ class WorkScheduler @Inject constructor(
 
         workManager.enqueueUniqueWork(
             "podde_download_ep_$episodeId",
-            ExistingWorkPolicy.KEEP,
+            ExistingWorkPolicy.REPLACE,
             request
         )
     }
@@ -113,7 +118,7 @@ class WorkScheduler @Inject constructor(
         val cleanupReq = OneTimeWorkRequestBuilder<StorageCleanupWorker>().build()
 
         workManager
-            .beginUniqueWork(UNIQUE_AUTO_DOWNLOAD_CHAIN, ExistingWorkPolicy.REPLACE, downloadReq)
+            .beginUniqueWork(UNIQUE_AUTO_DOWNLOAD_CHAIN, ExistingWorkPolicy.APPEND_OR_REPLACE, downloadReq)
             .then(cleanupReq)
             .enqueue()
     }
@@ -133,9 +138,13 @@ class WorkScheduler @Inject constructor(
 
     suspend fun deleteDownload(episodeId: Long) {
         workManager.cancelAllWorkByTag(episodeWorkTag(episodeId))
+        episodeDownloader.cancelDownload(episodeId)
         progressStore.clearProgress(episodeId)
         val ep = episodeDao.getById(episodeId)
         fileManager.deleteFile(ep?.localFilePath)
+        if (ep != null) {
+            fileManager.deleteEpisodeFiles(ep.podcastId, ep.id)
+        }
         episodeDao.updateDownloadState(
             episodeId = episodeId,
             status = DownloadStatus.NOT_DOWNLOADED,
@@ -146,8 +155,46 @@ class WorkScheduler @Inject constructor(
 
     suspend fun clearAllDownloads() {
         workManager.cancelUniqueWork(UNIQUE_AUTO_DOWNLOAD_CHAIN)
+        episodeDownloader.cancelAllDownloads()
         fileManager.deleteAllDownloads()
         episodeDao.resetAllDownloadStates()
+    }
+
+    /**
+     * Recovers any orphaned DOWNLOADING / QUEUED rows left behind if the OS killed
+     * the app or WorkManager stopped a download unexpectedly.
+     */
+    suspend fun reconcileStaleDownloads() = withContext(Dispatchers.IO) {
+        val downloadingIds = episodeDao.getDownloadingEpisodeIds()
+        val queuedIds = episodeDao.getQueuedStatusEpisodeIds()
+        if (downloadingIds.isEmpty() && queuedIds.isEmpty()) return@withContext
+
+        // Any DOWNLOADING row without an active in-process download is guaranteed orphaned
+        val staleDownloading = downloadingIds.filterNot { episodeDownloader.isActivelyDownloading(it) }
+
+        val batchActive = runCatching {
+            workManager.getWorkInfosForUniqueWork(UNIQUE_AUTO_DOWNLOAD_CHAIN).get()
+                .any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+        }.getOrDefault(false)
+
+        val staleQueued = queuedIds.filter { epId ->
+            if (episodeDownloader.isActivelyDownloading(epId)) return@filter false
+            val manualActive = runCatching {
+                workManager.getWorkInfosByTag(episodeWorkTag(epId)).get()
+                    .any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+            }.getOrDefault(false)
+            !manualActive && !batchActive
+        }
+
+        val staleIds = (staleDownloading + staleQueued).distinct()
+        if (staleIds.isNotEmpty()) {
+            episodeDao.resetStaleDownloadStates(staleIds)
+            staleIds.forEach { progressStore.clearProgress(it) }
+            val settings = preferencesDataStore.settings.first()
+            if (settings.autoDownloadEnabled) {
+                enqueueAutoDownloadChain(wifiOnly = settings.autoDownloadWifiOnly)
+            }
+        }
     }
 
     /**

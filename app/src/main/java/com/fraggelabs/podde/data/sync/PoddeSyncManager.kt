@@ -45,11 +45,12 @@ class PoddeSyncManager @Inject constructor(
             return@withLock SyncOutcome.Disabled
         }
 
-        val since = settings.lastSyncAt
+        val localSyncStartMs = System.currentTimeMillis()
+        val effectiveSince = computeEffectiveSince(settings.lastSyncAt)
 
-        // 1. Gather outgoing deltas strictly newer than lastSyncAt
-        val modifiedPodcasts = podcastDao.getModifiedSince(since)
-        val tombstones = syncTombstoneDao.getDeletedSince(since)
+        // 1. Gather outgoing deltas with clock-skew overlap tolerance (safe because sync is LWW idempotent)
+        val modifiedPodcasts = podcastDao.getModifiedSince(effectiveSince)
+        val tombstones = syncTombstoneDao.getDeletedSince(effectiveSince)
         val activeFeedUrls = modifiedPodcasts.map { it.feedUrl }.toSet()
 
         val outgoingSubs = buildList {
@@ -77,7 +78,7 @@ class PoddeSyncManager @Inject constructor(
             }
         }
 
-        val outgoingStates = episodeDao.getSyncableStatesSince(since).map { row ->
+        val outgoingStates = episodeDao.getSyncableStatesSince(effectiveSince).map { row ->
             SyncEpisodeState(
                 feedUrl = row.feedUrl,
                 guid = row.guid,
@@ -90,7 +91,7 @@ class PoddeSyncManager @Inject constructor(
             )
         }
 
-        val outgoingQueue = if (settings.queueUpdatedAt > since) {
+        val outgoingQueue = if (settings.queueUpdatedAt > effectiveSince) {
             val items = queueDao.getQueueSyncItems().map { entry ->
                 SyncQueueEntry(feedUrl = entry.feedUrl, guid = entry.guid)
             }
@@ -100,7 +101,7 @@ class PoddeSyncManager @Inject constructor(
         }
 
         val request = SyncRequest(
-            since = since,
+            since = effectiveSince,
             subscriptions = outgoingSubs,
             episodeStates = outgoingStates,
             queue = outgoingQueue
@@ -116,6 +117,8 @@ class PoddeSyncManager @Inject constructor(
 
         // 2. Apply incoming subscription deltas (LWW)
         var subsApplied = 0
+        var anySubscriptionFailed = false
+        val podcastIdCache = mutableMapOf<String, Long?>()
         for (sub in response.subscriptions) {
             val feedUrl = sub.feedUrl.trim()
             if (feedUrl.isEmpty()) continue
@@ -132,22 +135,28 @@ class PoddeSyncManager @Inject constructor(
                 val local = podcastDao.getByFeedUrl(feedUrl)
                 if (local == null) {
                     syncTombstoneDao.deleteByFeedUrl(feedUrl)
-                    val subscribed = runCatching {
+                    val subscribeResult = runCatching {
                         podcastRepository.subscribeByFeedUrl(
                             feedUrl = feedUrl,
                             allowAutoDownloadLatest = false,
                             triggerRemoteSync = false,
                             updatedAtOverride = sub.updatedAt
                         )
-                    }.isSuccess
-                    if (subscribed) subsApplied++
+                    }.getOrNull()
+                    if (subscribeResult != null) {
+                        podcastIdCache[feedUrl] = subscribeResult.podcastId
+                        subsApplied++
+                    } else {
+                        anySubscriptionFailed = true
+                    }
+                } else {
+                    podcastIdCache[feedUrl] = local.id
                 }
             }
         }
 
         // 3. Apply incoming episode playback/completion/archive states (LWW)
         var statesApplied = 0
-        val podcastIdCache = mutableMapOf<String, Long?>()
         for (st in response.episodeStates) {
             val podcastId = podcastIdCache.getOrPut(st.feedUrl) {
                 podcastDao.getByFeedUrl(st.feedUrl)?.id
@@ -183,14 +192,36 @@ class PoddeSyncManager @Inject constructor(
             queueUpdated = true
         }
 
-        val effectiveServerTime = response.serverTime.takeIf { it > 0L } ?: System.currentTimeMillis()
-        preferencesDataStore.setLastSyncAt(effectiveServerTime)
+        val nextCursor = computeNextSyncCursor(response.serverTime, localSyncStartMs)
+        // Only advance lastSyncAt when every incoming subscription fetched cleanly.
+        // If an RSS feed was temporarily unreachable on a new device, keeping lastSyncAt
+        // unchanged ensures the next sync retries that feed and restores all its episode states.
+        if (!anySubscriptionFailed) {
+            preferencesDataStore.setLastSyncAt(nextCursor)
+        }
 
         SyncOutcome.Success(
             subscriptionsApplied = subsApplied,
             statesApplied = statesApplied,
             queueUpdated = queueUpdated,
-            serverTime = effectiveServerTime
+            serverTime = nextCursor
         )
+    }
+
+    companion object {
+        internal const val CLOCK_SKEW_OVERLAP_MS = 2L * 60L * 1000L // 2 minutes
+
+        internal fun computeEffectiveSince(lastSyncAt: Long): Long {
+            if (lastSyncAt <= 0L) return 0L
+            return (lastSyncAt - CLOCK_SKEW_OVERLAP_MS).coerceAtLeast(0L)
+        }
+
+        internal fun computeNextSyncCursor(serverTime: Long, localSyncStartMs: Long): Long {
+            return if (serverTime > 0L) {
+                minOf(serverTime, localSyncStartMs)
+            } else {
+                localSyncStartMs
+            }
+        }
     }
 }

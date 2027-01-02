@@ -58,7 +58,7 @@
 
     <!-- Up Next Queue -->
     <string name="empty_queue_title">Up Next is empty</string>
-    <string name="empty_queue_body">New episodes from your subscribed shows appear here automatically. Oldest sits at the bottom and plays first.</string>
+    <string name="empty_queue_body">New episodes from your subscribed shows appear here automatically, newest at the top and played first.</string>
     <string name="queue_hint">Drag to reorder · Swipe to remove</string>
     <string name="queue_next_badge">Next</string>
     <string name="queue_count_one">1 episode</string>
@@ -97,7 +97,7 @@
     <string name="action_read_more">Read more</string>
     <string name="action_show_less">Show less</string>
     <string name="podcast_auto_download_title">Auto-add new episodes to Up Next</string>
-    <string name="podcast_auto_download_subtitle">Future episodes released after subscribing appear at the top of Up Next</string>
+    <string name="podcast_auto_download_subtitle">New episodes are automatically added to Up Next</string>
     <string name="filter_all">All</string>
     <string name="filter_unplayed">Unplayed</string>
     <string name="filter_downloaded">Downloaded</string>

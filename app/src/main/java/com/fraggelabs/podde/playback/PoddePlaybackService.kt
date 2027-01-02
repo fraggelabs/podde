@@ -188,8 +188,8 @@ class PoddePlaybackService : MediaLibraryService() {
         val currentIdx = exoPlayer.currentMediaItemIndex
         val currentId = exoPlayer.currentMediaItem?.mediaId?.toLongOrNull() ?: return
 
-        // Queue shows newest at top and oldest at bottom; play bottom-up (oldest first)
-        val desiredUpcoming = queueItems.asReversed().filterNot { it.episode.id == currentId }
+        // Queue shows newest at top and plays top-down (newest first)
+        val desiredUpcoming = queueItems.filterNot { it.episode.id == currentId }
         val desiredIds = desiredUpcoming.map { it.episode.id }
 
         val existingUpcomingIds = ((currentIdx + 1) until exoPlayer.mediaItemCount)

@@ -244,6 +244,7 @@ fun PodcastDetailScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -277,37 +278,27 @@ fun PodcastDetailScreen(
                                     val count = when (filter) {
                                         PodcastEpisodeFilter.ALL -> uiState.allEpisodeCount
                                         PodcastEpisodeFilter.UNPLAYED -> uiState.unplayedCount
-                                        PodcastEpisodeFilter.DOWNLOADED -> uiState.downloadedCount
                                     }
                                     val shapes = when (index) {
                                         0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                        filters.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                        else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                                     }
+                                    val label = stringResource(filter.labelRes)
                                     ToggleButton(
                                         checked = uiState.selectedFilter == filter,
                                         onCheckedChange = { if (it) viewModel.selectFilter(filter) },
                                         shapes = shapes,
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                text = stringResource(filter.labelRes),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = count.toString(),
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFeatureSettings = "tnum"
-                                                ),
-                                                maxLines = 1
-                                            )
-                                        }
+                                        Text(
+                                            text = "$label ($count)",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -492,6 +483,7 @@ private fun PodcastEpisodeRow(
                         }
                     )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 DownloadStatusButton(
                     status = ep.downloadStatus,
                     liveProgress = liveDownloadProgress,
