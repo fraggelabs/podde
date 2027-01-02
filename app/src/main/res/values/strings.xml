@@ -56,9 +56,10 @@
     <string name="feedback_new_episode_one">1 new episode</string>
     <string name="feedback_new_episodes_many">%1$d new episodes</string>
 
-    <!-- Up Next Queue -->
-    <string name="empty_queue_title">Up Next is empty</string>
-    <string name="empty_queue_body">New episodes from your subscribed shows appear here automatically, newest at the top and played first.</string>
+    <!-- Listen & Up Next -->
+    <string name="listen_section_continue">Continue listening</string>
+    <string name="empty_listen_title">All caught up</string>
+    <string name="empty_listen_body">New episodes from your subscribed shows appear here automatically, newest at the top and played first. Pull down to refresh.</string>
     <string name="queue_hint">Drag to reorder · Swipe to remove</string>
     <string name="queue_next_badge">Next</string>
     <string name="queue_count_one">1 episode</string>

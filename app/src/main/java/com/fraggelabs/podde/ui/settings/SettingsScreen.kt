@@ -619,34 +619,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. SMART PLAYLISTS
-            item {
-                SettingsSectionCard(title = stringResource(R.string.settings_section_playlists)) {
-                    Text(
-                        text = stringResource(R.string.settings_new_releases_window),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_new_releases_window_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    ConnectedToggleRow(
-                        options = listOf(
-                            7 to "7d",
-                            14 to "14d",
-                            30 to "30d",
-                            0 to stringResource(R.string.settings_option_all)
-                        ),
-                        selected = settings.newReleasesWindowDays,
-                        onSelect = viewModel::setNewReleasesWindowDays
-                    )
-                }
-            }
-
-            // 5. LIBRARY BACKUP & MIGRATION (OPML + Mark All Played)
+            // 4. LIBRARY BACKUP & MIGRATION (OPML + Mark All Played)
             item {
                 SettingsSectionCard(title = stringResource(R.string.settings_section_backup)) {
                     Text(

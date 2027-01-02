@@ -56,9 +56,10 @@
     <string name="feedback_new_episode_one">1 nytt avsnitt</string>
     <string name="feedback_new_episodes_many">%1$d nya avsnitt</string>
 
-    <!-- På tur (Spelkö) -->
-    <string name="empty_queue_title">Spelkön är tom</string>
-    <string name="empty_queue_body">Nya avsnitt från dina poddar hamnar här automatiskt — nyast överst och spelas först.</string>
+    <!-- Lyssna & På tur -->
+    <string name="listen_section_continue">Fortsätt lyssna</string>
+    <string name="empty_listen_title">Allt ikapplyssnat</string>
+    <string name="empty_listen_body">Nya avsnitt från dina poddar hamnar här automatiskt — nyast överst och spelas först. Dra neråt för att uppdatera.</string>
     <string name="queue_hint">Dra för att ändra ordning · Svep för att ta bort</string>
     <string name="queue_next_badge">Nästa</string>
     <string name="queue_count_one">1 avsnitt</string>

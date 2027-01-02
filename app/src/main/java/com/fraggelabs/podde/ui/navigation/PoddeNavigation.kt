@@ -20,9 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.outlined.AutoAwesomeMotion
 import androidx.compose.material.icons.outlined.Podcasts
-import androidx.compose.material.icons.rounded.AutoAwesomeMotion
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -57,22 +55,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.fraggelabs.podde.R
+import com.fraggelabs.podde.ui.listen.ListenScreen
 import com.fraggelabs.podde.ui.player.NowPlayingScreen
 import com.fraggelabs.podde.ui.player.PersistentMiniPlayer
 import com.fraggelabs.podde.ui.player.PlayerViewModel
-import com.fraggelabs.podde.ui.playlists.FiltersScreen
 import com.fraggelabs.podde.ui.podcasts.PodcastDetailScreen
 import com.fraggelabs.podde.ui.podcasts.PodcastPreviewScreen
 import com.fraggelabs.podde.ui.podcasts.PodcastsScreen
-import com.fraggelabs.podde.ui.queue.QueueScreen
 import com.fraggelabs.podde.ui.settings.SettingsScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object FiltersRoute
-
-@Serializable
-data object QueueRoute
+data object ListenRoute
 
 @Serializable
 data object PodcastsRoute
@@ -100,14 +94,8 @@ private data class TopLevelDestination(
 
 private val topLevelDestinations = listOf(
     TopLevelDestination(
-        route = FiltersRoute,
+        route = ListenRoute,
         labelRes = R.string.nav_listen,
-        selectedIcon = Icons.Rounded.AutoAwesomeMotion,
-        unselectedIcon = Icons.Outlined.AutoAwesomeMotion
-    ),
-    TopLevelDestination(
-        route = QueueRoute,
-        labelRes = R.string.nav_up_next,
         selectedIcon = Icons.AutoMirrored.Rounded.QueueMusic,
         unselectedIcon = Icons.AutoMirrored.Outlined.QueueMusic
     ),
@@ -121,8 +109,7 @@ private val topLevelDestinations = listOf(
 
 private fun NavDestination?.isTopLevel(): Boolean =
     this == null ||
-        hasRoute<FiltersRoute>() ||
-        hasRoute<QueueRoute>() ||
+        hasRoute<ListenRoute>() ||
         hasRoute<PodcastsRoute>()
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -186,7 +173,7 @@ fun PoddeAppHost(
             // when NavigationBar appears/disappears, eliminating any layout jump on back navigation.
             NavHost(
                 navController = navController,
-                startDestination = FiltersRoute,
+                startDestination = ListenRoute,
                 enterTransition = {
                     if (initialState.destination.isTopLevel() && targetState.destination.isTopLevel()) {
                         fadeIn(animationSpec = effectsSpec)
@@ -254,30 +241,17 @@ fun PoddeAppHost(
                 sizeTransform = null,
                 modifier = Modifier.fillMaxSize()
             ) {
-                composable<FiltersRoute> {
+                composable<ListenRoute> {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(bottom = navBarHeightDp + miniPlayerHeightDp)
                     ) {
-                        FiltersScreen(
+                        ListenScreen(
                             activeEpisodeId = activeEpisodeId,
                             isPlaying = playerState.isPlaying,
                             onPlayEpisode = playerViewModel::playEpisode,
-                            onOpenSettings = { navController.navigate(SettingsRoute) }
-                        )
-                    }
-                }
-                composable<QueueRoute> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = navBarHeightDp + miniPlayerHeightDp)
-                    ) {
-                        QueueScreen(
-                            activeEpisodeId = activeEpisodeId,
-                            isPlaying = playerState.isPlaying,
-                            onPlayEpisode = playerViewModel::playEpisode,
+                            onOpenPodcasts = { navigateTopLevel(PodcastsRoute) },
                             onOpenSettings = { navController.navigate(SettingsRoute) }
                         )
                     }
@@ -435,7 +409,7 @@ fun PoddeAppHost(
                     onStartSleepTimerEndOfEpisode = playerViewModel::startSleepTimerEndOfEpisode,
                     onExtendSleepTimer = { playerViewModel.extendSleepTimer(5) },
                     onCancelSleepTimer = playerViewModel::cancelSleepTimer,
-                    onOpenQueue = { navigateTopLevel(QueueRoute) }
+                    onOpenQueue = { navigateTopLevel(ListenRoute) }
                 )
             }
         }
